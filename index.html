@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Meu 2027</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+<style>
+  :root {
+    --fundo: #eef6f6; --cartao: #fff; --texto: #12383d; --suave: #47686c;
+    --borda: #a9c8c8; --botao: #d5e8e8; --verde: #0b7a75; --no-verde: #fff;
+    --hoje: #e76f51; --perigo: #b3261e;
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; max-width: 480px;
+    padding: 16px 10px calc(24px + env(safe-area-inset-bottom));
+    background: var(--fundo); color: var(--texto);
+    font: 16px/1.4 system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 12px; font-size: 1.5rem; }
+  h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; min-width: 0; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
+  nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  nav button {
+    width: 48px; height: 48px; font-size: 1.4rem;
+    background: var(--botao); border: 0; border-radius: 10px;
+  }
+  nav button:disabled { opacity: .35; }
+  #periodo { text-align: center; font-weight: 600; }
+  .cartao {
+    background: var(--cartao); border-radius: 16px; padding: 12px 10px; margin-bottom: 12px;
+  }
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .remover {
+    flex: none; width: 44px; height: 44px; margin: -6px -6px -6px 0;
+    background: none; border: 0; color: var(--suave); font-size: 1.1rem;
+  }
+  .info { margin: 2px 0 10px; color: var(--suave); font-size: .9rem; }
+  .batida { color: var(--verde); font-weight: 600; }
+  .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .dia {
+    height: 52px; padding: 0; border: 0; border-radius: 10px;
+    background: var(--botao); line-height: 1.2;
+  }
+  .dia small { display: block; font-size: .7rem; }
+  .dia.hoje { box-shadow: 0 0 0 2px var(--hoje); }
+  .dia[aria-pressed="true"] { background: var(--verde); color: var(--no-verde); font-weight: 700; }
+  .dia:disabled { opacity: .4; }
+  form { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 8px; align-items: end; }
+  form h2, form button { grid-column: 1 / -1; }
+  label { font-size: .85rem; color: var(--suave); }
+  input {
+    display: block; width: 100%; height: 46px; margin-top: 4px; padding: 0 10px;
+    color: var(--texto); font-size: 16px;
+    background: var(--fundo); border: 1px solid var(--borda); border-radius: 10px;
+  }
+  form button {
+    height: 48px; border: 0; border-radius: 10px;
+    background: var(--verde); color: var(--no-verde); font-weight: 600;
+  }
+  #erro { color: var(--perigo); }
+</style>
+</head>
+<body>
+<h1>Meu 2027 🌊</h1>
+<nav aria-label="Semanas">
+  <button id="anterior" type="button" aria-label="Semana anterior">←</button>
+  <div id="periodo" aria-live="polite"></div>
+  <button id="proxima" type="button" aria-label="Próxima semana">→</button>
+</nav>
+<p id="erro" role="alert" hidden></p>
+<main id="lista"></main>
+<form id="novo" class="cartao">
+  <h2>Novo hábito</h2>
+  <label>Nome <input id="nome" required maxlength="60" autocomplete="off"></label>
+  <label>Meta (1–7) <input id="meta" type="number" inputmode="numeric" min="1" max="7" step="1" value="3" required></label>
+  <button>Criar</button>
+</form>
+
+<script>
+"use strict";
+const CHAVE = "habitos2027";
+const INICIAIS = [
+  { id: "ler", nome: "📚 Ler 20 min", meta: 5 },
+  { id: "esporte", nome: "🏊 Esporte", meta: 3 },
+  { id: "curso", nome: "💻 Curso da Coders", meta: 5 },
+];
+const NOMES_DIAS = ["S", "T", "Q", "Q", "S", "S", "D"];
+const $ = (id) => document.getElementById(id);
+
+// Datas sempre no fuso local (toISOString usaria UTC).
+const iso = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const somaDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const segunda = (d) => somaDias(d, -((d.getDay() + 6) % 7));
+
+let dados;
+let semanasAtras = 0;
+
+function mostrarErro(texto) {
+  $("erro").textContent = texto;
+  $("erro").hidden = !texto;
+}
+
+function carregar() {
+  try {
+    const texto = localStorage.getItem(CHAVE);
+    if (texto === null) return { habitos: INICIAIS.map((h) => ({ ...h })), feitos: {} };
+    const lido = JSON.parse(texto);
+    if (!Array.isArray(lido.habitos) || !lido.feitos) throw new Error("formato inválido");
+    return lido;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Relê antes de alterar, para não sobrescrever mudanças feitas em outra aba.
+function alterar(mudanca) {
+  const atual = carregar();
+  if (atual) {
+    mudanca(atual);
+    try {
+      localStorage.setItem(CHAVE, JSON.stringify(atual));
+      mostrarErro("");
+    } catch (e) {
+      mostrarErro("Não foi possível salvar neste navegador.");
+    }
+  }
+  desenhar();
+}
+
+function contar(id, inicio) {
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (dados.feitos[`${id}|${iso(somaDias(inicio, i))}`]) n++;
+  return n;
+}
+
+// A semana atual soma se a meta foi batida, mas não zera enquanto está em andamento.
+function sequencia(h) {
+  let semana = segunda(new Date());
+  let n = contar(h.id, semana) >= h.meta ? 1 : 0;
+  semana = somaDias(semana, -7);
+  while (contar(h.id, semana) >= h.meta) {
+    n++;
+    semana = somaDias(semana, -7);
+  }
+  return n;
+}
+
+function criar(tag, classe, texto) {
+  const el = document.createElement(tag);
+  if (classe) el.className = classe;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+
+function cartao(h, inicio, hoje) {
+  const el = criar("section", "cartao");
+  const topo = criar("div", "topo");
+  const remover = criar("button", "remover", "✕");
+  remover.type = "button";
+  remover.setAttribute("aria-label", `Remover ${h.nome}`);
+  remover.onclick = () => {
+    if (!confirm(`Remover "${h.nome}"?`)) return;
+    alterar((d) => { d.habitos = d.habitos.filter((x) => x.id !== h.id); });
+  };
+  topo.append(criar("h2", "", h.nome), remover);
+
+  const feitos = contar(h.id, inicio);
+  const seq = sequencia(h);
+  const info = criar("p", "info");
+  info.append(
+    criar("span", feitos >= h.meta ? "batida" : "", `${feitos}/${h.meta} na semana${feitos >= h.meta ? " 🎉" : ""}`),
+    ` · 🔥 ${seq} ${seq === 1 ? "semana seguida" : "semanas seguidas"}`
+  );
+
+  const dias = criar("div", "dias");
+  NOMES_DIAS.forEach((nome, i) => {
+    const data = somaDias(inicio, i);
+    const dia = iso(data);
+    const chave = `${h.id}|${dia}`;
+    const b = criar("button", dia === hoje ? "dia hoje" : "dia");
+    b.type = "button";
+    b.dataset.chave = chave;
+    b.disabled = dia > hoje;
+    b.setAttribute("aria-pressed", String(!!dados.feitos[chave]));
+    b.setAttribute("aria-label", `${h.nome}, ${data.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}`);
+    b.append(criar("small", "", nome), String(data.getDate()));
+    b.onclick = () => {
+      alterar((d) => {
+        if (d.feitos[chave]) delete d.feitos[chave];
+        else d.feitos[chave] = true;
+      });
+      document.querySelector(`[data-chave="${CSS.escape(chave)}"]`)?.focus({ preventScroll: true });
+    };
+    dias.append(b);
+  });
+  el.append(topo, info, dias);
+  return el;
+}
+
+function desenhar() {
+  dados = carregar();
+  const agora = new Date();
+  const inicio = somaDias(segunda(agora), -7 * semanasAtras);
+  const fmt = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  $("periodo").textContent = `${fmt(inicio)} a ${fmt(somaDias(inicio, 6))}`;
+  $("proxima").disabled = semanasAtras === 0;
+  $("novo").hidden = !dados;
+  $("lista").replaceChildren();
+  if (!dados) {
+    mostrarErro("Não foi possível ler os dados salvos. Nada foi alterado.");
+    return;
+  }
+  if (!dados.habitos.length) $("lista").append(criar("p", "info", "Nenhum hábito ainda. Crie o primeiro abaixo."));
+  for (const h of dados.habitos) $("lista").append(cartao(h, inicio, iso(agora)));
+}
+
+$("anterior").onclick = () => { semanasAtras++; desenhar(); };
+$("proxima").onclick = () => { if (semanasAtras > 0) semanasAtras--; desenhar(); };
+$("novo").onsubmit = (e) => {
+  e.preventDefault();
+  const nome = $("nome").value.trim();
+  const meta = Number($("meta").value);
+  if (!nome || !Number.isInteger(meta) || meta < 1 || meta > 7) {
+    mostrarErro("Informe um nome e uma meta de 1 a 7.");
+    return;
+  }
+  const id = "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  alterar((d) => d.habitos.push({ id, nome, meta }));
+  e.target.reset();
+};
+
+// Atualiza ao voltar para a página (o dia pode ter virado) ou ao mudar em outra aba.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) desenhar(); });
+window.addEventListener("storage", desenhar);
+desenhar();
+</script>
+</body>
+</html>
