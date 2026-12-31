@@ -55,7 +55,7 @@
   form { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 8px; align-items: end; }
   form h2, form button { grid-column: 1 / -1; }
   label { font-size: .85rem; color: var(--suave); }
-  input {
+  input, select {
     display: block; width: 100%; height: 46px; margin-top: 4px; padding: 0 10px;
     color: var(--texto); font-size: 16px;
     background: var(--fundo); border: 1px solid var(--borda); border-radius: 10px;
@@ -64,6 +64,16 @@
     height: 48px; border: 0; border-radius: 10px;
     background: var(--verde); color: var(--no-verde); font-weight: 600;
   }
+  form .largo { grid-column: 1 / -1; }
+  form .secundario { background: var(--botao); color: var(--texto); }
+  .titulo { margin: 28px 0 12px; font-size: 1.25rem; }
+  .leitura { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .leitura div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .leitura small { display: block; color: var(--suave); }
+  .leitura .remover { margin: 0 -6px 0 0; }
+  .leitura .remover + .remover { margin-left: -10px; }
+  .lido { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--botao); }
+  .lido[aria-pressed="true"] { background: var(--verde); color: var(--no-verde); font-weight: 700; }
   #erro { color: var(--perigo); }
 </style>
 </head>
@@ -82,6 +92,19 @@
   <label>Meta (1–7) <input id="meta" type="number" inputmode="numeric" min="1" max="7" step="1" value="3" required></label>
   <button>Criar</button>
 </form>
+<section id="leituras">
+  <h2 class="titulo">Leituras 📖</h2>
+  <div id="livros"></div>
+  <form id="livro" class="cartao">
+    <h2 id="livro-acao">Nova leitura</h2>
+    <label class="largo">Título <input id="titulo" required maxlength="120" autocomplete="off"></label>
+    <label class="largo">Autor (opcional) <input id="autor" maxlength="80" autocomplete="off"></label>
+    <label>Mês <select id="mes"></select></label>
+    <label>Pontos <select id="pontos"><option>1</option><option>2</option></select></label>
+    <button id="livro-salvar">Adicionar</button>
+    <button id="livro-cancelar" class="secundario" type="button" hidden>Cancelar</button>
+  </form>
+</section>
 
 <script>
 "use strict";
@@ -92,6 +115,7 @@ const INICIAIS = [
   { id: "curso", nome: "💻 Curso da Coders", meta: 5 },
 ];
 const NOMES_DIAS = ["S", "T", "Q", "Q", "S", "S", "D"];
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const $ = (id) => document.getElementById(id);
 
 // Datas sempre no fuso local (toISOString usaria UTC).
@@ -102,6 +126,7 @@ const segunda = (d) => somaDias(d, -((d.getDay() + 6) % 7));
 
 let dados;
 let semanasAtras = 0;
+let editando = null; // id da leitura em edição
 
 function mostrarErro(texto) {
   $("erro").textContent = texto;
@@ -111,9 +136,11 @@ function mostrarErro(texto) {
 function carregar() {
   try {
     const texto = localStorage.getItem(CHAVE);
-    if (texto === null) return { habitos: INICIAIS.map((h) => ({ ...h })), feitos: {} };
+    if (texto === null) return { habitos: INICIAIS.map((h) => ({ ...h })), feitos: {}, leituras: [] };
     const lido = JSON.parse(texto);
     if (!Array.isArray(lido.habitos) || !lido.feitos) throw new Error("formato inválido");
+    if (lido.leituras === undefined) lido.leituras = []; // dados de antes das leituras
+    if (!Array.isArray(lido.leituras)) throw new Error("formato inválido");
     return lido;
   } catch (e) {
     return null;
@@ -152,6 +179,8 @@ function sequencia(h) {
   }
   return n;
 }
+
+const novoId = (prefixo) => prefixo + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 function criar(tag, classe, texto) {
   const el = document.createElement(tag);
@@ -205,6 +234,66 @@ function cartao(h, inicio, hoje) {
   return el;
 }
 
+function linhaLeitura(l) {
+  const el = criar("div", "leitura");
+  const lido = criar("button", "lido", l.lido ? "✓" : "");
+  lido.type = "button";
+  lido.dataset.leitura = l.id;
+  lido.setAttribute("aria-pressed", String(!!l.lido));
+  lido.setAttribute("aria-label", `Lido: ${l.titulo}`);
+  lido.onclick = () => {
+    alterar((d) => {
+      const x = d.leituras.find((x) => x.id === l.id);
+      if (x) x.lido = !l.lido;
+    });
+    document.querySelector(`[data-leitura="${CSS.escape(l.id)}"]`)?.focus({ preventScroll: true });
+  };
+  const texto = criar("div", "", l.titulo);
+  const pontos = `${l.pontos} ${l.pontos === 1 ? "ponto" : "pontos"}`;
+  texto.append(criar("small", "", l.autor ? `${l.autor} · ${pontos}` : pontos));
+  const editar = criar("button", "remover", "✎");
+  editar.type = "button";
+  editar.setAttribute("aria-label", `Editar ${l.titulo}`);
+  editar.onclick = () => {
+    editarLeitura(l);
+    $("titulo").focus();
+  };
+  const remover = criar("button", "remover", "✕");
+  remover.type = "button";
+  remover.setAttribute("aria-label", `Remover ${l.titulo}`);
+  remover.onclick = () => {
+    if (!confirm(`Remover "${l.titulo}"?`)) return;
+    if (editando === l.id) editarLeitura(null);
+    alterar((d) => { d.leituras = d.leituras.filter((x) => x.id !== l.id); });
+  };
+  el.append(lido, texto, editar, remover);
+  return el;
+}
+
+function desenharLeituras() {
+  $("livros").replaceChildren();
+  if (!dados.leituras.length) $("livros").append(criar("p", "info", "Nenhuma leitura ainda."));
+  for (const mes of [...new Set(dados.leituras.map((l) => l.mes))].sort()) {
+    const el = criar("section", "cartao");
+    el.append(criar("h2", "", MESES[Number(mes.slice(5)) - 1]));
+    for (const l of dados.leituras) if (l.mes === mes) el.append(linhaLeitura(l));
+    $("livros").append(el);
+  }
+}
+
+// Usa o mesmo formulário para adicionar (null) e editar.
+function editarLeitura(l) {
+  const mesAtual = iso(new Date()).slice(0, 7);
+  editando = l ? l.id : null;
+  $("titulo").value = l ? l.titulo : "";
+  $("autor").value = l ? l.autor : "";
+  $("mes").value = l ? l.mes : mesAtual.startsWith("2027") ? mesAtual : "2027-01";
+  $("pontos").value = l ? l.pontos : 1;
+  $("livro-acao").textContent = l ? "Editar leitura" : "Nova leitura";
+  $("livro-salvar").textContent = l ? "Salvar" : "Adicionar";
+  $("livro-cancelar").hidden = !l;
+}
+
 function desenhar() {
   dados = carregar();
   const agora = new Date();
@@ -212,7 +301,7 @@ function desenhar() {
   const fmt = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
   $("periodo").textContent = `${fmt(inicio)} a ${fmt(somaDias(inicio, 6))}`;
   $("proxima").disabled = semanasAtras === 0;
-  $("novo").hidden = !dados;
+  $("novo").hidden = $("leituras").hidden = !dados;
   $("lista").replaceChildren();
   if (!dados) {
     mostrarErro("Não foi possível ler os dados salvos. Nada foi alterado.");
@@ -220,6 +309,7 @@ function desenhar() {
   }
   if (!dados.habitos.length) $("lista").append(criar("p", "info", "Nenhum hábito ainda. Crie o primeiro abaixo."));
   for (const h of dados.habitos) $("lista").append(cartao(h, inicio, iso(agora)));
+  desenharLeituras();
 }
 
 $("anterior").onclick = () => { semanasAtras++; desenhar(); };
@@ -232,9 +322,29 @@ $("novo").onsubmit = (e) => {
     mostrarErro("Informe um nome e uma meta de 1 a 7.");
     return;
   }
-  const id = "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const id = novoId("h");
   alterar((d) => d.habitos.push({ id, nome, meta }));
   e.target.reset();
+};
+
+MESES.forEach((nome, i) => $("mes").append(new Option(nome, `2027-${String(i + 1).padStart(2, "0")}`)));
+editarLeitura(null);
+$("livro-cancelar").onclick = () => editarLeitura(null);
+$("livro").onsubmit = (e) => {
+  e.preventDefault();
+  const titulo = $("titulo").value.trim();
+  if (!titulo) {
+    mostrarErro("Informe o título da leitura.");
+    return;
+  }
+  const campos = { mes: $("mes").value, titulo, autor: $("autor").value.trim(), pontos: Number($("pontos").value) };
+  const id = editando;
+  alterar((d) => {
+    const existente = d.leituras.find((x) => x.id === id);
+    if (existente) Object.assign(existente, campos);
+    else d.leituras.push({ id: novoId("l"), ...campos, lido: false });
+  });
+  editarLeitura(null);
 };
 
 // Atualiza ao voltar para a página (o dia pode ter virado) ou ao mudar em outra aba.
