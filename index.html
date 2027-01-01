@@ -87,6 +87,9 @@ h3 { font-size: 22px; color: var(--tinta2); margin-top: 12px; }
 .habito .linha { font-size: 22px; line-height: 1.1; min-height: 44px; }
 .habito .linha > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .habito .seq { margin: 4px 0 0; font-size: 18px; color: var(--suave); }
+.abrir { display: inline-flex; align-items: center; min-height: 30px; font-size: 18px; color: var(--tinta2); text-decoration: underline dotted; text-underline-offset: 4px; }
+#habitos-dia .abrir { display: flex; width: fit-content; min-height: 36px; margin: 0 0 4px 38px; }
+.seq .abrir { margin: -4px 0; }
 .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cabeca { margin-top: 16px; }
 .cabeca a { display: grid; place-items: center; min-height: 46px; line-height: 1; text-decoration: none; border-bottom: 2px dotted var(--regua); }
@@ -206,6 +209,8 @@ const INICIAIS = [
   { id: "esporte", nome: "🏊 Esporte", meta: 3 },
   { id: "curso", nome: "💻 Curso da Coders", meta: 5 },
 ];
+// Pelo nome, para valer também nos hábitos já salvos, sem mexer nos dados.
+const LINKS = [{ nome: /curso da coders/i, texto: "abrir curso →", href: "https://app.coders.com.br/cursos" }];
 const LETRAS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const TEMAS = ["papel", "neon", "grafite"];
@@ -309,6 +314,16 @@ function ligacao(href, texto, rotulo) {
   return a;
 }
 
+function linkDoHabito(h) {
+  const l = LINKS.find((l) => l.nome.test(h.nome));
+  if (!l) return null;
+  const a = ligacao(l.href, l.texto);
+  a.className = "abrir";
+  a.target = "_blank";
+  a.rel = "noopener";
+  return a;
+}
+
 function visto() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 32 32");
@@ -403,6 +418,8 @@ function desenharDia(r) {
     b.append(criar("span", "pontos"), conta(contar(h.id, inicio), h.meta));
     linha.append(b);
     $("habitos-dia").append(linha);
+    const link = linkDoHabito(h);
+    if (link) $("habitos-dia").append(link);
   }
 
   const tarefas = dados.tarefas[dia] || [];
@@ -461,7 +478,10 @@ function desenharSemana(r) {
       grade.append(b);
     }
     const seq = sequencia(h);
-    el.append(linha, grade, criar("p", "seq", `🔥 ${seq} ${seq === 1 ? "semana seguida" : "semanas seguidas"}`));
+    const rodape = criar("p", "seq", `🔥 ${seq} ${seq === 1 ? "semana seguida" : "semanas seguidas"}`);
+    const link = linkDoHabito(h);
+    if (link) rodape.append(" · ", link);
+    el.append(linha, grade, rodape);
     $("lista").append(el);
   }
 }
