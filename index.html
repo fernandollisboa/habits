@@ -33,7 +33,7 @@ html[data-tema="grafite"] {
   --ambar: #ff8a2a; --sobre-ambar: #1f1a1c; --caneta: #b57bff;
 }
 * { box-sizing: border-box; }
-html, body { overscroll-behavior-x: none; } /* arrastar pro lado troca de aba, não volta a página */
+html, body { overflow-x: clip; overscroll-behavior-x: none; } /* arrastar pro lado troca de aba, não volta a página */
 [hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: 480px; min-height: 100vh; padding: 14px 18px calc(40px + env(safe-area-inset-bottom));
@@ -49,11 +49,20 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 h1 { font-size: 22px; letter-spacing: 1px; color: var(--suave); }
 h2 { margin: 24px 0 4px; font-size: 20px; color: var(--suave); }
 h3 { font-size: 22px; color: var(--tinta2); margin-top: 12px; }
-.abas { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 2px solid var(--regua); }
+.abas { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 2px solid var(--regua); }
 .abas a {
   display: grid; place-items: center; min-height: 46px; margin-bottom: -2px; text-decoration: none; color: var(--suave);
 }
-.abas a[aria-current] { color: var(--tinta); border-bottom: 4px solid var(--ambar); padding-top: 4px; }
+.abas a[aria-current] { color: var(--tinta); }
+.abas::after { content: ""; position: absolute; left: 0; bottom: -2px; width: calc(100% / 3); height: 4px; background: var(--ambar);
+  transform: translateX(calc(var(--aba, 0) * 100%)); transition: transform .24s cubic-bezier(.2, .8, .3, 1); }
+/* Arrastando: a tela anda com o dedo e a aba vizinha vem ao lado. */
+main { display: flow-root; position: relative; overflow-anchor: none; }
+main.solta { transition: transform .24s cubic-bezier(.2, .8, .3, 1); }
+.ao-lado { position: absolute; left: calc(var(--lado) * (100% + 36px)); width: 100%; }
+.rodape, #atalhos { transition: opacity .15s; }
+.passando :is(.rodape, #atalhos) { opacity: 0; }
+.com-dedo .abas::after { transition: none; }
 .passo { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; margin: 18px -8px 0; text-align: center; }
 .passo a, .passo span.seta { display: grid; place-items: center; height: 46px; font-size: 28px; text-decoration: none; }
 .passo span.seta { opacity: .25; }
@@ -148,7 +157,7 @@ details[open] summary { text-decoration: none; }
 .carimbo.novo { animation: carimba .32s .45s ease-in backwards; }
 main.treme { animation: treme .16s .64s; }
 main.vem { animation: vem .2s ease-out; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body class="fora">
@@ -259,6 +268,7 @@ const LINKS = [{ nome: /curso da coders/i, texto: "abrir curso →", href: "http
 const ESPORTES = ["Natação", "Treino", "Beach tennis", "Caminhada na praia"];
 const LETRAS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const ABAS = ["dia", "semana", "livros"];
 const TEMAS = ["papel", "neon", "grafite"];
 const $ = (id) => document.getElementById(id);
 
@@ -278,11 +288,11 @@ let editando = null; // id da leitura em edição
 let editandoHabitos = false; // mostra os ✕ na tela da semana
 
 // Cada dia tem seu endereço: #2027-01-04. Sem endereço, abre hoje. Semanas: #semana-2027-01-04.
-function rota() {
+function rota(endereco = location.hash) {
   const hoje = lerData(iso(new Date()));
-  const [, semana, texto] = /^#(semana-)?(\d{4}-\d{2}-\d{2})$/.exec(location.hash) || [];
+  const [, semana, texto] = /^#(semana-)?(\d{4}-\d{2}-\d{2})$/.exec(endereco) || [];
   const data = (texto && lerData(texto)) || hoje;
-  if (location.hash === "#livros") return { tela: "livros", data: hoje, hoje };
+  if (endereco === "#livros") return { tela: "livros", data: hoje, hoje };
   if (semana) return { tela: "semana", data: segunda(data > hoje ? hoje : data), hoje };
   return { tela: "dia", data, hoje };
 }
@@ -510,8 +520,7 @@ function placar(dia) {
   return [feitos, dados.habitos.length + tarefas.length];
 }
 
-function desenharPasso(r) {
-  const el = $("passo");
+function desenharPasso(r, el = $("passo")) {
   el.hidden = r.tela === "livros";
   el.replaceChildren();
   const titulo = criar("strong");
@@ -696,6 +705,8 @@ function desenharLinks() {
   $("atalhos").hidden = !$("links").children.length;
 }
 
+const desenharTela = (r) => ({ dia: desenharDia, semana: desenharSemana, livros: desenharLivros })[r.tela](r);
+
 function desenhar() {
   const foco = document.activeElement?.dataset?.chave;
   const r = rota();
@@ -706,15 +717,16 @@ function desenhar() {
   const alvo = naSemana && iso(r.data) === iso(segunda(r.hoje)) ? r.hoje : r.data;
   $("aba-dia").href = iso(alvo) === iso(r.hoje) ? "#hoje" : "#" + iso(alvo);
   $("aba-semana").href = "#semana-" + iso(r.data);
-  for (const tela of ["dia", "semana", "livros"]) {
-    $("tela-" + tela).hidden = tela !== r.tela;
+  for (const tela of ABAS) {
+    $("tela-" + tela).hidden = tela !== r.tela && !$("tela-" + tela).classList.contains("ao-lado");
     if (tela === r.tela) $("aba-" + tela).setAttribute("aria-current", "page");
     else $("aba-" + tela).removeAttribute("aria-current");
   }
+  document.querySelector(".abas").style.setProperty("--aba", ABAS.indexOf(r.tela));
   if (!dados) return;
   desenhando = true;
   desenharPasso(r);
-  ({ dia: desenharDia, semana: desenharSemana, livros: desenharLivros })[r.tela](r);
+  desenharTela(r);
   desenharLinks();
   desenhando = false;
   const volta = foco && document.querySelector(`[data-chave="${CSS.escape(foco)}"]`);
@@ -1035,57 +1047,158 @@ $("livro").onsubmit = (e) => {
 };
 
 // ---- Arrastar pro lado troca de aba ----
-// As bordas ficam para o gesto de voltar do Android. Rolar a página ou tocar num hábito não conta.
-const ABAS = ["dia", "semana", "livros"];
-const BORDA = 32, DISTANCIA = 60;
+// A tela anda com o dedo e a aba vizinha aparece ao lado. As bordas ficam para o gesto de voltar do
+// Android. Rolar a página ou tocar num hábito não conta.
+const BORDA = 32, VAO = 36; // VAO: as duas margens laterais da página
 let arrasto = null;
-let arrastou = 0; // 1 = foi para a aba da direita, -1 = para a da esquerda
+let terminar = null;
+
+// Mostra uma aba ao lado da atual (lado 1 = direita, -1 = esquerda), deslocada na altura em "topo".
+function porAoLado(r, lado, topo) {
+  const el = $("tela-" + r.tela), passo = criar("div", "passo");
+  desenharPasso(r, passo);
+  el.prepend(passo);
+  el.classList.add("ao-lado");
+  el.inert = true;
+  el.style.setProperty("--lado", lado);
+  el.style.top = topo + "px";
+  el.hidden = false;
+}
+function tirarDoLado() {
+  const el = document.querySelector(".ao-lado");
+  if (!el) return;
+  el.querySelector(":scope > .passo").remove();
+  el.classList.remove("ao-lado");
+  el.inert = false;
+  el.style.top = "";
+  el.hidden = true;
+}
+function mover(x) {
+  $("conteudo").style.transform = x ? `translateX(${x}px)` : "";
+}
+// Acaba já a animação em curso, para um toque ou arrasto novo não esperar.
+function assentar() {
+  clearTimeout(terminar);
+  terminar = null;
+  $("conteudo").classList.remove("solta");
+  mover(0);
+  tirarDoLado();
+  document.body.classList.remove("passando", "com-dedo");
+}
+// Solta a tela de onde está até o lugar dela.
+function soltar() {
+  const c = $("conteudo");
+  void c.offsetWidth;
+  c.classList.add("solta");
+  mover(0);
+  terminar = setTimeout(assentar, 260);
+}
+
+function acompanhar(a, x) {
+  const c = $("conteudo"), largura = c.offsetWidth;
+  const lado = x < 0 ? 1 : x > 0 ? -1 : a.lado;
+  if (!lado) return;
+  const i = ABAS.indexOf(a.r.tela), aba = ABAS[i + lado];
+  if (lado !== a.lado) {
+    tirarDoLado();
+    a.lado = lado;
+    a.destino = aba && $("aba-" + aba).hash;
+    if (aba) {
+      const r = rota(a.destino);
+      desenharTela(r);
+      porAoLado(r, lado, scrollY - a.alvo);
+    }
+  }
+  a.x = aba ? x : x / 4; // na ponta, só cede um pouco
+  mover(a.x);
+  document.querySelector(".abas").style.setProperty("--aba", i - a.x / (largura + VAO));
+}
+
+// Troca os papéis na hora: a aba nova já é a tela de verdade, e a antiga sai pelo outro lado.
+function trocarArrastando(a) {
+  const antes = scrollY, { r, lado, x } = a;
+  for (const el of document.querySelectorAll("#conteudo .novo")) el.classList.remove("novo"); // não repete a animação ao sair
+  tirarDoLado();
+  history.pushState(null, "", a.destino);
+  trocouDeEndereco(a.alvo);
+  porAoLado(r, -lado, scrollY - antes);
+  mover(x + lado * ($("conteudo").offsetWidth + VAO));
+}
+
+// Sem isto o navegador não espera a página, e a tela rola para cima e para baixo durante o arrasto.
+document.addEventListener("touchmove", () => {}, { passive: false });
 document.addEventListener("touchstart", (e) => {
   const [t, outro] = e.touches;
-  arrasto = !outro && t.clientX > BORDA && t.clientX < innerWidth - BORDA && (visualViewport?.scale || 1) === 1 &&
-    !document.body.classList.contains("fora") && !e.target.closest("input, select") &&
-    !$("tarefa").value.trim() // trocar de aba apagaria o que está sendo escrito
-    ? { x: t.clientX, y: t.clientY, firme: false } : null;
+  if (terminar) assentar();
+  if (arrasto) return largar(false); // segundo dedo
+  if (outro || t.clientX <= BORDA || t.clientX >= innerWidth - BORDA || (visualViewport?.scale || 1) !== 1 || !dados ||
+    document.body.classList.contains("fora") || e.target.closest("input") ||
+    $("tarefa").value.trim()) return; // trocar de aba apagaria o que está sendo escrito
+  const fim = new AbortController();
+  const a = arrasto = { x0: t.clientX, y0: t.clientY, x: 0, r: null, lado: 0, fim, pontos: [] };
+  // No próprio alvo: se a tela for redesenhada no meio, os eventos continuam chegando nele.
+  const ouvir = (tipo, f) => e.target.addEventListener(tipo, f, { signal: fim.signal, passive: false });
+  ouvir("touchmove", (m) => {
+    if (arrasto !== a) return;
+    const { clientX, clientY } = m.touches[0], dx = clientX - a.x0, dy = clientY - a.y0;
+    if (!a.r) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+      if (Math.abs(dx) <= Math.abs(dy) || !getSelection().isCollapsed) return largar(false); // rolando a página
+      a.r = rota();
+      a.x0 = clientX; // começa a andar daqui, sem pulo
+      // Ao trocar, a página volta ao começo da tela, mas sem descer as abas se elas já rolaram para cima.
+      a.alvo = Math.min(scrollY, $("conteudo").getBoundingClientRect().top + scrollY);
+      $("conteudo").classList.remove("vem", "treme");
+      document.body.classList.add("passando", "com-dedo");
+    }
+    if (m.cancelable) m.preventDefault();
+    a.pontos = [...a.pontos.filter((p) => m.timeStamp - p.t < 100), { t: m.timeStamp, x: clientX }];
+    acompanhar(a, clientX - a.x0);
+  });
+  ouvir("touchend", (m) => {
+    if (arrasto !== a) return;
+    const [p] = a.pontos.filter((p) => m.timeStamp - p.t < 100);
+    const v = p ? (m.changedTouches[0].clientX - p.x) / Math.max(m.timeStamp - p.t, 1) : 0; // px por ms
+    const longe = Math.abs(a.x) > $("conteudo").offsetWidth * .35, rapido = Math.abs(a.x) > 32 && Math.abs(v) > .3;
+    const volta = Math.abs(v) > .3 && Math.sign(v) === a.lado; // jogou de volta: desiste
+    largar(!!a.destino && !volta && (longe || rapido));
+  });
+  ouvir("touchcancel", () => { if (arrasto === a) largar(false); });
 }, { passive: true });
-document.addEventListener("touchmove", (e) => {
-  if (!arrasto || arrasto.firme) return;
-  const dx = Math.abs(e.touches[0].clientX - arrasto.x), dy = Math.abs(e.touches[0].clientY - arrasto.y);
-  if (Math.max(dx, dy) < 10) return;
-  if (dx > dy) arrasto.firme = true;
-  else arrasto = null; // começou rolando a página
-}, { passive: true });
-document.addEventListener("touchcancel", () => { arrasto = null; });
-document.addEventListener("touchend", (e) => {
+
+function largar(trocar) {
   const a = arrasto;
   arrasto = null;
-  if (!a?.firme || !getSelection().isCollapsed) return;
-  const dx = e.changedTouches[0].clientX - a.x, dy = e.changedTouches[0].clientY - a.y;
-  if (Math.abs(dx) < DISTANCIA || Math.abs(dx) < 2 * Math.abs(dy)) return;
-  const lado = dx < 0 ? 1 : -1;
-  const aba = ABAS[ABAS.indexOf(rota().tela) + lado];
-  if (!aba) return;
-  arrastou = lado;
-  location.hash = $("aba-" + aba).hash;
-});
+  a.fim.abort();
+  if (!a.r) return;
+  document.body.classList.remove("com-dedo");
+  if (trocar) trocarArrastando(a);
+  else document.querySelector(".abas").style.setProperty("--aba", ABAS.indexOf(a.r.tela));
+  soltar();
+}
 
 let ultima = rota();
-window.addEventListener("hashchange", () => {
+function trocouDeEndereco(rolagem) {
   $("nova-tarefa").reset();
   editandoHabitos = false;
   guardarRascunho();
   rascunho = null;
   desenhar();
-  scrollTo(0, 0);
   const r = rota(), c = $("conteudo");
+  c.style.minHeight = rolagem ? "100vh" : ""; // aba curta: mantém a altura em que a tela estava
+  scrollTo(0, rolagem);
   c.classList.remove("vem", "treme");
-  const passou = r.tela === ultima.tela ? r.data - ultima.data : arrastou;
-  arrastou = 0;
-  if (passou) {
-    c.style.setProperty("--de", passou > 0 ? "36px" : "-36px");
+  if (r.tela === ultima.tela && +r.data !== +ultima.data) {
+    c.style.setProperty("--de", r.data > ultima.data ? "36px" : "-36px");
     void c.offsetWidth; // recomeça a animação em toques seguidos
     c.classList.add("vem");
   }
   ultima = r;
+}
+window.addEventListener("hashchange", () => {
+  if (arrasto) largar(false);
+  assentar();
+  trocouDeEndereco(0);
 });
 
 // ---- Lembrete ----
@@ -1196,7 +1309,11 @@ mostrarInstalar();
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 // Atualiza ao voltar para a página (o dia pode ter virado) ou ao mudar em outra aba.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return guardarRascunho();
+  if (document.hidden) {
+    if (arrasto) largar(false);
+    assentar();
+    return guardarRascunho();
+  }
   desenhar();
   desde = Date.now(); // com o celular guardado a conexão cai: dá um tempo para ela voltar
   mostrarSinal();
