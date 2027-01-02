@@ -1,12 +1,3 @@
-pequeno-horizontal ["touchstart","touchend","--","touchstart","touchend","click"]
-normal ["touchstart","touchend","touchstart","touchend","--","touchstart","touchend"]
-pan-y ["touchstart","touchend","touchstart","touchend","--","touchstart","touchend"]
-auto ["touchstart","touchend","touchstart","touchend","--","touchstart","touchend","click"]
-vertical-main ["touchstart","scroll","scroll","scroll","scroll","scroll","scroll","scroll","touchend","scroll","scroll","scroll","scroll","scroll","scroll","scroll","touchstart","scroll","scroll","scroll","scroll","touchend","--","touchstart","touchend","click"]
-vertical ["touchstart","scroll","scroll","scroll","scroll","scroll","scroll","scroll","touchend","scroll","scroll","scroll","scroll","scroll","scroll","scroll","scroll","scroll","touchstart","scroll","scroll","scroll","scroll","scroll","touchend","--","touchstart","touchend","click"]
-espera ["touchstart","touchend","touchstart","touchend","--","touchstart","touchend","click"]
-erros de página: []
-TUDO OK
 ok a limpo: sem adição, sem salvando, dados iguais
 ok a sem links guardados: seção some
 ok a sem internet: antena, marca guardada, sobe depois
@@ -18,16 +9,11 @@ ok b sem internet: antena, marca guardada, sobe depois
 ok b internet do celular ok mas sem conexão com o banco: antena após 6 s
 ok b falha com internet: avisa e some quando salva
 ok arrastar: ordem das abas, ida e volta
-FALHOU arrastar em cima do hábito não marca; toque marca AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-+ actual - expected
-
-+ undefined
-- true
-
+ok arrastar em cima do hábito não marca; toque marca
 ok não troca: vertical, diagonal, borda, curto, curva, texto escrito, campo, dois dedos
 ok rolagem vertical continua
 ok esporte botões: escolher, trocar, desmarcar, Outro, sincroniza
 ok prévia: as duas versões, antena, larguras
 ok prévia dentro de moldura isolada
 erros de página: []
-FALHAS: 1
+TUDO OK
