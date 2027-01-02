@@ -1196,7 +1196,7 @@ document.addEventListener("visibilitychange", () => {
   desenhar();
   desde = Date.now(); // com o celular guardado a conexão cai: dá um tempo para ela voltar
   mostrarSinal();
-  carregarFirebase();
+  if (falhouCarregar) carregarFirebase();
 });
 window.addEventListener("storage", () => { aplicarTema(lerTema()); desenhar(); });
 {
