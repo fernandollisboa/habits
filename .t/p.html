@@ -31,7 +31,7 @@ html[data-tema="grafite"] {
   --ambar: #ff8a2a; --sobre-ambar: #1f1a1c; --caneta: #b57bff;
 }
 * { box-sizing: border-box; }
-html, body { overscroll-behavior-x: none; } /* arrastar pro lado troca de aba, não volta a página */
+html, body { overflow-x: clip; overscroll-behavior-x: none; } /* arrastar pro lado troca de aba, não volta a página */
 [hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: 480px; min-height: 100vh; padding: 14px 18px calc(40px + env(safe-area-inset-bottom));
@@ -1126,6 +1126,7 @@ function acompanhar(a, x) {
 // Troca os papéis na hora: a aba nova já é a tela de verdade, e a antiga sai pelo outro lado.
 function trocarArrastando(a) {
   const antes = scrollY, { r, lado, x } = a;
+  for (const el of document.querySelectorAll("#conteudo .novo")) el.classList.remove("novo"); // não repete a animação ao sair
   tirarDoLado();
   history.pushState(null, "", a.destino);
   trocouDeEndereco(a.alvo);
@@ -1192,8 +1193,9 @@ function trocouDeEndereco(rolagem) {
   guardarRascunho();
   rascunho = null;
   desenhar();
-  scrollTo(0, rolagem);
   const r = rota(), c = $("conteudo");
+  c.style.minHeight = rolagem ? "100vh" : ""; // aba curta: mantém a altura em que a tela estava
+  scrollTo(0, rolagem);
   c.classList.remove("vem", "treme");
   if (r.tela === ultima.tela && +r.data !== +ultima.data) {
     c.style.setProperty("--de", r.data > ultima.data ? "36px" : "-36px");
@@ -1314,7 +1316,11 @@ $("instalar").onclick = async () => {
 };
 // Atualiza ao voltar para a página (o dia pode ter virado) ou ao mudar em outra aba.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return guardarRascunho();
+  if (document.hidden) {
+    if (arrasto) largar(false);
+    assentar();
+    return guardarRascunho();
+  }
   desenhar();
   desde = Date.now(); // com o celular guardado a conexão cai: dá um tempo para ela voltar
   mostrarSinal();
