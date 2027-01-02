@@ -88,7 +88,7 @@ h3 { font-size: 22px; color: var(--tinta2); margin-top: 12px; }
 .habito .seq { margin: 0 0 6px; font-size: 18px; color: var(--suave); }
 .qual { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px 38px; }
 .opcao { min-height: 40px; padding: 0 10px; border: 2px solid var(--regua); border-radius: 5px; background: var(--cartao); font-size: 20px; line-height: 1; color: var(--tinta2); }
-.opcao[aria-pressed="true"] { border-color: var(--verde); color: var(--tinta); }
+.opcao[aria-pressed="true"] { border-color: var(--verde); background: var(--verde); color: var(--cartao); }
 .qual select, .qual input { height: 44px; }
 .abrir { display: inline-flex; align-items: center; min-height: 30px; font-size: 18px; color: var(--tinta2); text-decoration: underline dotted; text-underline-offset: 4px; }
 #habitos-dia .abrir { display: flex; width: fit-content; min-height: 36px; margin: 0 0 4px 38px; }
@@ -121,6 +121,7 @@ input, select { display: block; width: 100%; height: 48px; padding: 0 10px; colo
 #google:disabled { opacity: .6; cursor: default; }
 #sinal { align-self: center; display: flex; padding: 0 8px; color: var(--vermelho); white-space: nowrap; }
 #antena { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#antena .vao { stroke: var(--papel); stroke-width: 6; }
 #tema { width: 46px; height: 46px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--suave); font-size: 24px; }
 #nova-tarefa { grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; margin-top: 4px; }
 #nova-tarefa input { padding: 0 2px; border-width: 0 0 2px; border-color: var(--regua); border-radius: 0; background: none; font-size: 22px; }
@@ -159,7 +160,7 @@ main.vem { animation: vem .2s ease-out; }
 <body class="fora">
 <aside id="previa" aria-label="Controles da prévia">
   <p>Prévia com dados inventados. Toque no Esporte e arraste o dedo pro lado pra trocar de aba.</p>
-  <div><button id="p-botoes" type="button" aria-pressed="true">1. botões</button><button id="p-lista" type="button" aria-pressed="false">2. lista</button><button id="p-net" type="button" aria-pressed="false">sem internet</button></div>
+  <div><button id="p-botoes" type="button" aria-pressed="true">1. botões</button><button id="p-lista" type="button" aria-pressed="false">2. lista</button><button id="p-net" type="button" aria-pressed="false">offline</button></div>
 </aside>
 <section id="login" hidden>
   <h1>Meu 2027</h1>
@@ -172,7 +173,7 @@ main.vem { animation: vem .2s ease-out; }
 <header>
   <h1>Meu 2027</h1>
   <div><span id="sinal" role="status">
-    <svg id="antena" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 9v1L7 21M12 10l5 11M9 17h6M8.5 11.5a5 5 0 0 1 0-7M15.5 4.5a5 5 0 0 1 0 7M5.5 14a8.5 8.5 0 0 1 0-12M18.5 2a8.5 8.5 0 0 1 0 12M3 3l18 18"/></svg>
+    <svg id="antena" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 9v13M8.8 11.5a5 5 0 0 1 0-6.5M15.2 5a5 5 0 0 1 0 6.5M5.5 14.5a9 9 0 0 1 0-12.5M18.5 2a9 9 0 0 1 0 12.5"/><path class="vao" d="M3 3l18 18"/><path d="M3 3l18 18"/></svg>
     <span id="antena-texto" class="so-leitor"></span><span id="pendente"></span></span><button id="tema" type="button">◐</button></div>
 </header>
 <nav class="abas" aria-label="Páginas">
