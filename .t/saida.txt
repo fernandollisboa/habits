@@ -1,24 +1,12 @@
-ok a limpo: sem adição, sem salvando, dados iguais
-ok a sem links guardados: seção some
-ok a sem internet: antena, marca guardada, sobe depois
-ok a internet do celular ok mas sem conexão com o banco: antena após 6 s
-ok a falha com internet: avisa e some quando salva
-ok b limpo: sem adição, sem salvando, dados iguais
-ok b sem links guardados: seção some
-ok b sem internet: antena, marca guardada, sobe depois
-ok b internet do celular ok mas sem conexão com o banco: antena após 6 s
-ok b falha com internet: avisa e some quando salva
-ok arrastar: ordem das abas, ida e volta
-FALHOU arrastar em cima do hábito não marca; toque marca AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-+ actual - expected
-
-+ undefined
-- true
-
-ok não troca: vertical, diagonal, borda, curto, curva, texto escrito, campo, dois dedos
-ok rolagem vertical continua
-ok esporte botões: escolher, trocar, desmarcar, Outro, sincroniza
-ok prévia: as duas versões, antena, larguras
-ok prévia dentro de moldura isolada
+arrasto 0 2027-01-02 {"ler|2027-01-01":true} Dia
+arrasto 1 2027-01-02 {"ler|2027-01-01":true,"ler|2027-01-02":true} Dia
+arrasto 2 2027-01-02 {"ler|2027-01-01":true} Dia
+["touchstart:marcar","touchend:marcar","touchstart:seq","touchend:seq","--","touchstart:marcar","touchend:marcar","--","touchstart:marcar","touchend:marcar","click:marcar","--","touchstart:marcar novo","touchend:marcar novo","click:marcar novo"]
+ok depuração arrasto
+so-toque 0 2027-01-02 {"ler|2027-01-01":true,"ler|2027-01-02":true} Dia
+so-toque 1 2027-01-02 {"ler|2027-01-01":true} Dia
+so-toque 2 2027-01-02 {"ler|2027-01-01":true,"ler|2027-01-02":true} Dia
+["--","touchstart:marcar","touchend:marcar","click:marcar","--","touchstart:marcar novo","touchend:marcar novo","click:marcar novo","--","touchstart:marcar","touchend:marcar","click:marcar"]
+ok depuração so-toque
 erros de página: []
-FALHAS: 1
+TUDO OK
