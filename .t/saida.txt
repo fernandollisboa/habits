@@ -1,8 +1,3 @@
-ok a limpo: sem adição, sem salvando, dados iguais
-ok a sem links guardados: seção some
-ok a sem internet: antena, marca guardada, sobe depois
-ok a internet do celular ok mas sem conexão com o banco: antena após 6 s
-ok a falha com internet: avisa e some quando salva
 ok b limpo: sem adição, sem salvando, dados iguais
 ok b sem links guardados: seção some
 ok b sem internet: antena, marca guardada, sobe depois
@@ -12,8 +7,11 @@ ok arrastar: ordem das abas, ida e volta
 ok arrastar em cima do hábito não marca; toque marca
 ok não troca: vertical, diagonal, borda, curto, curva, texto escrito, campo, dois dedos
 ok rolagem vertical continua
-ok esporte botões: escolher, trocar, desmarcar, Outro, sincroniza
-ok prévia: as duas versões, antena, larguras
-ok prévia dentro de moldura isolada
+ok esporte: lista opcional, escolher, limpar, sincroniza
+ok esporte Outro: escreve, toque seguinte não se perde, redesenho no meio não apaga
+ok esporte: outro dia não mistura, desmarcar esconde, semana igual
+ok esporte sem internet: guarda e sobe depois
+ok versão antiga aberta em outro aparelho não apaga o esporte
+ok larguras
 erros de página: []
 TUDO OK
