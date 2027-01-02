@@ -1,16 +1,28 @@
-# Lembrete
+# Lembrete e porta
 
-Servidorzinho na Cloudflare que lê o que falta no dia e avisa no celular às 19h.
+Servidorzinho na Cloudflare que faz duas coisas:
 
-Publicar, dentro desta pasta:
+- **Lembrete:** às 19h, avisa no celular o que falta no dia.
+- **Porta:** com uma senha, deixa um assistente ler os dados, adicionar, editar e marcar. Não apaga nada.
 
-```bash
-npx wrangler deploy
-npx wrangler secret put CONTA_GOOGLE < ~/conta-lembrete.json
-npx wrangler secret put CHAVES_PUSH < ~/chaves-push.json
+O passo a passo para publicar está na [issue 6](https://github.com/fernandollisboa/habits/issues/6).
+
+Os segredos ficam só na Cloudflare, nunca no repositório: `CONTA_GOOGLE`, `CHAVES_PUSH` e `SENHA_PORTA`.
+
+## Usar a porta
+
+`https://habitos-api.tolisa.com.br`, sempre com `Authorization: Bearer <senha>`.
+
+`GET` devolve os dados e o dia de hoje. `POST` grava de 1 a 50 mudanças, todas ou nenhuma:
+
+```json
+{ "mudancas": [
+  { "tipo": "links", "campos": { "nome": "Exemplo", "url": "https://example.com" } },
+  { "tipo": "tarefas", "dia": "2027-01-04", "campos": { "texto": "comprar pão" } },
+  { "tipo": "leituras", "campos": { "mes": "2027-02", "titulo": "Livro", "autor": "", "pontos": 1 } },
+  { "tipo": "habitos", "id": "ler", "campos": { "meta": 4 } },
+  { "tipo": "feitos", "habito": "ler", "dia": "2027-01-04" }
+] }
 ```
 
-- `CONTA_GOOGLE`: chave JSON de uma conta de serviço só com o papel **Firebase Realtime Database Viewer**.
-- `CHAVES_PUSH`: saída de `npx web-push generate-vapid-keys --json`. A `publicKey` vai também em `PUSH_PUBLICA`, no `index.html`.
-
-Os dois arquivos são segredos: nunca entram no repositório.
+Sem `id`, cria; com `id`, edita um item que já existe.

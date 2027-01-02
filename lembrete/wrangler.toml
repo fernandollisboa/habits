@@ -1,8 +1,9 @@
 name = "habitos-lembrete"
 main = "worker.js"
 compatibility_date = "2026-10-01"
-workers_dev = false # sem endereço público: só o relógio chama
+workers_dev = false
 preview_urls = false
+routes = [{ pattern = "habitos-api.tolisa.com.br", custom_domain = true }] # a porta, só com SENHA_PORTA
 
 [triggers]
 crons = ["0 * * * *"]
