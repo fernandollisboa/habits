@@ -448,7 +448,7 @@ function guardarRascunho() {
 }
 function qualEsporte(chave) {
   const atual = dados.esportes[chave] || "";
-  const escrevendo = rascunho?.chave === chave;
+  const escrevendo = rascunho?.chave === chave && (rascunho.mexeu || !atual);
   const outro = escrevendo || (atual && !ESPORTES.includes(atual));
   const escolher = (nome) => {
     rascunho = nome === "Outro" ? { chave, texto: "" } : null;
@@ -860,7 +860,15 @@ function enviar() {
   mostrarConta();
   if (!ouvindo) return;
   const novas = Object.fromEntries(Object.entries(lerFila()).filter(([k, v]) => !enviando.has(k) || enviando.get(k) !== v));
-  if (!Object.keys(novas).length) return;
+  // O esporte vai à parte: se o banco recusar esse campo, as marcações salvam do mesmo jeito.
+  const doEsporte = ([k]) => k.startsWith("esportes/");
+  enviarJuntas(Object.entries(novas).filter((x) => !doEsporte(x)));
+  enviarJuntas(Object.entries(novas).filter(doEsporte));
+}
+
+function enviarJuntas(lista) {
+  if (!lista.length) return;
+  const novas = Object.fromEntries(lista);
   for (const [k, v] of Object.entries(novas)) enviando.set(k, v);
   const limpar = () => { for (const [k, v] of Object.entries(novas)) if (enviando.get(k) === v) enviando.delete(k); };
   fb.update(fb.ref(fb.banco, "usuarios/" + usuario.uid), novas).then(() => {
