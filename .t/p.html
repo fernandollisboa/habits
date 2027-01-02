@@ -167,7 +167,7 @@ main.vem { animation: vem .2s ease-out; }
 @keyframes imprime { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .c1, .c2, .c3 { font-family: "VT323", monospace; text-transform: uppercase; transform: rotate(var(--giro)); }
 /* 1. quadrado, duas linhas e moldura dupla */
-.c1 { --giro: -7deg; display: inline-grid; place-content: center; width: 96px; height: 96px; margin-top: 26px; padding: 0; font-size: 44px; line-height: .78; letter-spacing: 1px; text-align: center;
+.c1 { --giro: -7deg; display: inline-grid; place-content: center; width: 96px; height: 96px; margin: 26px auto 8px; padding: 0; font-size: 44px; line-height: .78; letter-spacing: 1px; text-align: center;
   border: 4px solid; border-radius: 7px; outline: 2px solid; outline-offset: 3px; }
 .c1 b { font-weight: 400; } .c1 b:first-child { letter-spacing: 8px; margin-right: -8px; }
 /* 2. retângulo de caixa, com a data */
@@ -186,8 +186,8 @@ main.vem { animation: vem .2s ease-out; }
 </head>
 <body class="fora">
 <aside id="previa" aria-label="Controles da prévia">
-  <p>Dados inventados. Escolha um número e veja ele bater.</p>
-  <div><button type="button" data-op="0">hoje</button><button type="button" data-op="1">1</button><button type="button" data-op="2">2</button><button type="button" data-op="3">3</button><button type="button" data-op="4">4</button></div>
+  <p>Dados inventados. Toque num número:</p>
+  <div><button type="button" data-op="0">atual</button><button type="button" data-op="1">1</button><button type="button" data-op="2">2</button><button type="button" data-op="3">3</button><button type="button" data-op="4">4</button></div>
 </aside>
 <section id="login" hidden>
   <h1>Meu 2027</h1>
