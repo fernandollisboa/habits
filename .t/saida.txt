@@ -16,6 +16,27 @@ ok rascunho: vazio não esconde valor novo; trocar de dia e esconder o app guard
 ok Outro aberto e vazio não apaga o que chegou de outro aparelho
 ok banco recusa o esporte: a marcação salva mesmo assim
 ok Outro vazio mostra o que chegou de outro aparelho
+ok fluida: acompanha o dedo, vizinha ao lado, traço anda, parada volta
+ok fluida: devagar além de um terço troca sem pulo; voltar do celular funciona
+FALHOU fluida: jogada rápida curta troca; jogar de volta desiste; ponta só cede AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+'Dia' !== 'Semana'
+
+    at file:///home/runner/work/habits/habits/.t/t.mjs:67:236
+    at async caso (file:///home/runner/work/habits/habits/.t/t.mjs:12:29)
+ok fluida: arrastos seguidos sem esperar, e inverter o lado no meio
+ok fluida: dado novo no meio do arrasto não trava
+FALHOU fluida: com a página rolada não pula AssertionError [ERR_ASSERTION]: pulo 149.390625 101.390625
+    at file:///home/runner/work/habits/habits/.t/t.mjs:70:570
+    at async caso (file:///home/runner/work/habits/habits/.t/t.mjs:12:29)
+    at async file:///home/runner/work/habits/habits/.t/t.mjs:70:1
+ok fluida: rolar vertical não anda de lado; segundo dedo cancela
+FALHOU prévia nova: arrasta em moldura isolada AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+'Dia' !== 'Semana'
+
+    at file:///home/runner/work/habits/habits/.t/t.mjs:72:546
+    at async caso (file:///home/runner/work/habits/habits/.t/t.mjs:12:29)
 ok larguras
 erros de página: []
-TUDO OK
+FALHAS: 3
