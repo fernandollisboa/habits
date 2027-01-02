@@ -857,6 +857,7 @@ async function carregarFirebase() {
   if (fb) return;
   try {
     const [a, b, c] = await Promise.all(["app", "auth", "database"].map((n) => import(`${SDK}${n}.js`)));
+    if (fb) return; // outra tentativa terminou antes
     const app = a.getApps()[0] || a.initializeApp(FIREBASE);
     fb = { ...b, ...c, auth: b.getAuth(app), banco: c.getDatabase(app) };
     fb.onValue(fb.ref(fb.banco, ".info/connected"), (s) => { conectado = s.val() === true; mostrarConta(); });

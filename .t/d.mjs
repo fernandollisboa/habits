@@ -29,7 +29,9 @@ const loc=(p)=>p.evaluate(()=>JSON.parse(localStorage["habitos2027"]));
 const topo=async(p)=>[await p.locator("#antena").isVisible(),await p.locator("#pendente").textContent()];
 const hab=(p,t)=>p.locator("#habitos-dia .marcar",{hasText:t});
 
-for(const modo of ["arrasto","so-toque"])await caso("depuração "+modo,async()=>{const p=await abre("b");await p.evaluate(()=>{window.__ev=[];for(const t of["touchstart","touchend","touchcancel","click","pointercancel"])document.addEventListener(t,e=>__ev.push(t+":"+(e.target.className||e.target.tagName)),true)});
- const b=await hab(p,"Ler").boundingBox();const y=b.y+b.height/2;if(modo==="arrasto"){await dedo(p,300,y,120,y);await dedo(p,120,y,300,y)}
- for(let i=0;i<3;i++){await p.evaluate(()=>__ev.push("--"));await hab(p,"Ler").tap();await p.waitForTimeout(400);console.log(modo,i,dia(),JSON.stringify((await loc(p)).feitos),await aba(p))}console.log(JSON.stringify(await p.evaluate(()=>__ev)))});
+await Promise.all([["normal",null,350],["espera",null,1500],["auto","auto",350],["pan-y","pan-y",350],["vertical",null,350,1],["vertical-main","auto",350,1],["pequeno-horizontal",null,350,2]].map(async([n,ta,ms,tipo])=>{const p=await abre("b");if(ta)await p.addStyleTag({content:`html{touch-action:${ta}!important}`});
+ await p.evaluate(()=>{window.__ev=[];for(const t of["touchstart","touchend","touchcancel","click","scroll"])document.addEventListener(t,e=>__ev.push(t),true)});
+ const b=await hab(p,"Ler").boundingBox();const y=b.y+b.height/2;
+ if(tipo===1){await p.setViewportSize({width:412,height:420});await dedo(p,200,350,203,250);await dedo(p,200,150,203,390)}else if(tipo===2)await dedo(p,250,y,215,y);else{await dedo(p,300,y,120,y);await dedo(p,120,y,300,y)}
+ await p.waitForTimeout(ms-350);await p.evaluate(()=>__ev.push("--"));await hab(p,"Ler").tap();await p.waitForTimeout(400);console.log(n,JSON.stringify(await p.evaluate(()=>__ev)))}));
 console.log("erros de página:",JSON.stringify(erros));console.log(falhas?`FALHAS: ${falhas}`:"TUDO OK");process.exit(0);
