@@ -36,3 +36,21 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(request).then((r) => r || daRede(request, request)));
   }
 });
+
+// ---- Lembrete ----
+self.addEventListener("push", (e) => {
+  const { titulo, texto, dia } = e.data.json();
+  e.waitUntil(self.registration.showNotification(titulo, {
+    body: texto, tag: "lembrete", icon: "icone-192.png", badge: "selo.png", lang: "pt-BR", data: { dia },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const alvo = new URL(`./#${e.notification.data?.dia || "hoje"}`, self.registration.scope).href;
+  e.waitUntil((async () => {
+    const [aberta] = await self.clients.matchAll({ type: "window" });
+    if (!aberta) return self.clients.openWindow(alvo);
+    await aberta.navigate(alvo);
+    return aberta.focus();
+  })());
+});

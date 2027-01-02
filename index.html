@@ -125,9 +125,10 @@ details { margin-top: 26px; }
 summary { min-height: 46px; line-height: 46px; cursor: pointer; list-style: none; color: var(--tinta2); text-decoration: underline dotted; text-underline-offset: 5px; }
 summary::-webkit-details-marker { display: none; }
 details[open] summary { text-decoration: none; }
-#instala { margin-top: 30px; text-align: center; color: var(--suave); font-size: 19px; }
-#instalar { min-height: 46px; padding: 0 12px; border: 0; background: none; text-decoration: underline dotted; text-underline-offset: 5px; }
-#instala p { margin: 4px auto; max-width: 34ch; }
+.rodape { margin-top: 30px; text-align: center; color: var(--suave); font-size: 19px; }
+.rodape button { min-height: 46px; padding: 0 12px; border: 0; background: none; text-decoration: underline dotted; text-underline-offset: 5px; }
+.rodape + .rodape { margin-top: 6px; }
+.rodape p { margin: 4px auto; max-width: 34ch; }
 /* Só o que a pessoa acabou de tocar se mexe (classe "novo"). */
 @keyframes risca { from { stroke-dashoffset: 1; } }
 @keyframes riscaTexto { from { background-size: 0 2px; } }
@@ -203,7 +204,11 @@ main.vem { animation: vem .2s ease-out; }
     </details>
   </section>
 </main>
-<div id="instala" hidden>
+<div id="lembra" class="rodape" hidden>
+  <button id="lembrete" type="button" aria-pressed="false"></button>
+  <p id="lembrete-nota" role="status" hidden></p>
+</div>
+<div id="instala" class="rodape" hidden>
   <button id="instalar" type="button">instalar no celular</button>
   <p id="como-instalar" role="status" hidden></p>
 </div>
@@ -215,6 +220,7 @@ const CHAVE_TEMA = "habitos2027-tema";
 const CHAVE_CONTA = "habitos2027-conta"; // uid da conta já ligada a este aparelho
 const CHAVE_PENDENTE = "habitos2027-pendente"; // mudanças ainda não confirmadas pela conta
 const CHAVE_SAIU = "habitos2027-saiu";
+const CHAVE_AVISO = "habitos2027-aviso"; // id deste aparelho, só quando o lembrete está ligado
 const CHAVE_COPIA = "habitos2027-antes-do-login";
 // Pode ser público: quem protege os dados são as regras do banco.
 const FIREBASE = {
@@ -224,6 +230,8 @@ const FIREBASE = {
   projectId: "habitos-dcf94",
   appId: "1:318885153225:web:1e70928149f82e40fc4018",
 };
+// Parte pública da chave dos avisos. Vazia, o lembrete não aparece. A privada fica só na Cloudflare.
+const PUSH_PUBLICA = "";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";
 const INICIAIS = [
   { id: "ler", nome: "📚 Ler 20 min", meta: 5 },
@@ -726,6 +734,7 @@ function receber(remoto) {
   ouvindo = true;
   if (mudou) desenhar();
   enviar();
+  conferirLembrete(remoto);
 }
 
 function enviar() {
@@ -773,6 +782,7 @@ function trocarUsuario(u) {
   loginConhecido = true;
   if (u) localStorage.removeItem(CHAVE_SAIU);
   mostrarConta();
+  mostrarLembrete();
   if (!u) return;
   pararDeOuvir = fb.onValue(fb.ref(fb.banco, "usuarios/" + u.uid), (s) => receber(s.val()), () => {
     fb.signOut(fb.auth);
@@ -800,6 +810,7 @@ async function carregarFirebase() {
 $("conta").onclick = async () => {
   if (!confirm("Sair desta conta? O que já está neste aparelho continua aqui.")) return;
   localStorage.setItem(CHAVE_SAIU, "1");
+  await desligarLembrete().catch(() => {});
   await fb.signOut(fb.auth);
 };
 $("google").onclick = entrar;
@@ -892,6 +903,86 @@ window.addEventListener("hashchange", () => {
   }
   ultima = r;
 });
+
+// ---- Lembrete ----
+// O celular se inscreve no serviço de avisos do navegador e guarda a inscrição na conta.
+// Quem envia é lembrete/worker.js, que roda na Cloudflare.
+let mexendo = false;
+let conferido = false;
+function mostrarLembrete() {
+  const ligado = !!localStorage.getItem(CHAVE_AVISO);
+  const da = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  $("lembra").hidden = !PUSH_PUBLICA || !da || !usuario;
+  $("lembrete").disabled = mexendo;
+  $("lembrete").setAttribute("aria-pressed", String(ligado));
+  $("lembrete").textContent = mexendo ? "um instante…" : ligado ? "lembrete das 19h ligado · desligar" : "me lembrar às 19h";
+}
+function notaLembrete(texto) {
+  $("lembrete-nota").textContent = texto;
+  $("lembrete-nota").hidden = !texto;
+}
+
+async function inscrever() {
+  const registro = await navigator.serviceWorker.ready;
+  const s = await registro.pushManager.getSubscription() ||
+    await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSH_PUBLICA });
+  const { endpoint, keys } = s.toJSON();
+  return { endpoint, p256dh: keys.p256dh, auth: keys.auth, fuso: Intl.DateTimeFormat().resolvedOptions().timeZone };
+}
+const gravarAviso = (id, valor) => fb.update(fb.ref(fb.banco, "usuarios/" + usuario.uid), { [`avisos/${id}`]: valor });
+
+async function ligarLembrete() {
+  if (await Notification.requestPermission() !== "granted") {
+    notaLembrete("As notificações estão bloqueadas. Libere nas configurações do app ou do site e toque de novo.");
+    return;
+  }
+  const id = novoId("a");
+  await gravarAviso(id, await inscrever());
+  localStorage.setItem(CHAVE_AVISO, id);
+  conferido = true;
+  notaLembrete("Aviso só se faltar alguma coisa no dia.");
+  const registro = await navigator.serviceWorker.ready;
+  await registro.showNotification("Lembrete ligado", { body: "Às 19h, se faltar algo, aviso por aqui.", tag: "lembrete", icon: "icone-192.png", badge: "selo.png" })
+    .catch(() => {}); // é só uma confirmação: o lembrete já está ligado
+}
+async function desligarLembrete() {
+  const id = localStorage.getItem(CHAVE_AVISO);
+  if (!id) return;
+  const registro = await navigator.serviceWorker.ready;
+  await (await registro.pushManager.getSubscription())?.unsubscribe(); // já para de chegar, mesmo sem internet
+  localStorage.removeItem(CHAVE_AVISO);
+  notaLembrete("");
+  if (conectado) await gravarAviso(id, null);
+}
+$("lembrete").onclick = async () => {
+  if (!conectado) return notaLembrete("Precisa de internet para mudar o lembrete.");
+  mexendo = true;
+  mostrarLembrete();
+  try {
+    await (localStorage.getItem(CHAVE_AVISO) ? desligarLembrete() : ligarLembrete());
+  } catch (e) {
+    notaLembrete(`Não consegui mudar o lembrete (${e.name || "erro"}). Tente de novo.`);
+  }
+  mexendo = false;
+  mostrarLembrete();
+};
+
+// Uma vez por abertura: o navegador pode trocar a inscrição e o celular pode mudar de fuso.
+async function conferirLembrete(remoto) {
+  const id = localStorage.getItem(CHAVE_AVISO);
+  if (conferido || !id || !PUSH_PUBLICA) return;
+  conferido = true;
+  try {
+    if (Notification.permission !== "granted") {
+      localStorage.removeItem(CHAVE_AVISO);
+      await gravarAviso(id, null);
+      mostrarLembrete();
+      return;
+    }
+    const atual = await inscrever(), salvo = remoto?.avisos?.[id];
+    if (Object.keys(atual).some((k) => atual[k] !== salvo?.[k])) await gravarAviso(id, atual);
+  } catch (e) { /* tenta de novo na próxima abertura */ }
+}
 
 // ---- Instalar ----
 let convite = null; // pedido de instalação que o Chrome entrega quando o app pode ser instalado
