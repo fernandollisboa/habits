@@ -55,7 +55,7 @@ h3 { font-size: 22px; color: var(--tinta2); margin-top: 12px; }
 .abas::after { content: ""; position: absolute; left: 0; bottom: -2px; width: calc(100% / 3); height: 4px; background: var(--ambar);
   transform: translateX(calc(var(--aba, 0) * 100%)); transition: transform .24s cubic-bezier(.2, .8, .3, 1); }
 /* Arrastando: a tela anda com o dedo e a aba vizinha vem ao lado. */
-main { display: flow-root; position: relative; }
+main { display: flow-root; position: relative; overflow-anchor: none; }
 main.solta { transition: transform .24s cubic-bezier(.2, .8, .3, 1); }
 .ao-lado { position: absolute; left: calc(var(--lado) * (100% + 36px)); width: 100%; }
 .rodape, #atalhos { transition: opacity .15s; }
@@ -1140,7 +1140,7 @@ document.addEventListener("touchstart", (e) => {
   if (terminar) assentar();
   if (arrasto) return largar(false); // segundo dedo
   if (outro || t.clientX <= BORDA || t.clientX >= innerWidth - BORDA || (visualViewport?.scale || 1) !== 1 || !dados ||
-    document.body.classList.contains("fora") || e.target.closest("input, select") ||
+    document.body.classList.contains("fora") || e.target.closest("input") ||
     $("tarefa").value.trim()) return; // trocar de aba apagaria o que está sendo escrito
   const fim = new AbortController();
   const a = arrasto = { x0: t.clientX, y0: t.clientY, x: 0, r: null, lado: 0, fim, pontos: [] };
