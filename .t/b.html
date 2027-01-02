@@ -433,11 +433,12 @@ function botaoMarcar(chave, texto, marcado, aoTocar, detalhe) {
 // Qual esporte foi: opcional, e só aparece com o hábito marcado. Fica à parte da marcação,
 // em esportes["esporte|2027-01-04"], então o que já foi marcado não muda.
 const ehEsporte = (h) => h.id === "esporte" || /esporte/i.test(h.nome);
-let rascunho = null; // { chave, texto } do "Outro" ainda não guardado: sobrevive se a tela for redesenhada
+let rascunho = null; // { chave, texto, mexeu } do "Outro" ainda não guardado: sobrevive se a tela for redesenhada
 let desenhando = false;
 // Sem redesenhar: trocar a tela no meio de um toque faria o toque se perder.
 function guardarRascunho() {
-  if (!rascunho) return;
+  if (!rascunho?.mexeu) return; // só tocou em "Outro": não apaga o que outro aparelho possa ter guardado
+  rascunho.mexeu = false;
   const { chave } = rascunho, texto = rascunho.texto.trim();
   if ((dados.esportes[chave] || "") === texto) return;
   alterar((d) => {
@@ -474,7 +475,7 @@ function qualEsporte(chave) {
     campo.autocomplete = "off";
     campo.enterKeyHint = "done";
     campo.setAttribute("aria-label", "Qual foi o outro esporte");
-    campo.oninput = () => { rascunho = { chave, texto: campo.value }; };
+    campo.oninput = () => { rascunho = { chave, texto: campo.value, mexeu: true }; };
     campo.onblur = () => {
       if (desenhando) return; // o campo volta já com o rascunho
       guardarRascunho();
