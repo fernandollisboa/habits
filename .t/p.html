@@ -111,6 +111,7 @@ input, select { display: block; width: 100%; height: 48px; padding: 0 10px; colo
 .botao { min-height: 48px; border: 2px solid var(--tinta); border-radius: 5px; background: var(--ambar); color: var(--sobre-ambar); }
 .botao.claro { background: var(--cartao); color: var(--tinta); }
 #erro { margin: 12px 0 0; padding: 8px; border: 3px double; color: var(--vermelho); text-align: center; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .fora > :is(header, nav, main) { display: none; }
 #login { min-height: 78vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 #login h1 { font-size: 48px; line-height: 1; color: var(--tinta); }
@@ -118,7 +119,7 @@ input, select { display: block; width: 100%; height: 48px; padding: 0 10px; colo
 #google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 300px; min-height: 54px; font-size: 22px; }
 #google svg { width: 22px; height: 22px; }
 #google:disabled { opacity: .6; cursor: default; }
-#sinal { align-self: center; display: flex; padding: 0 8px; color: var(--vermelho); }
+#sinal { align-self: center; display: flex; padding: 0 8px; color: var(--vermelho); white-space: nowrap; }
 #antena { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #tema { width: 46px; height: 46px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--suave); font-size: 24px; }
 #nova-tarefa { grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; margin-top: 4px; }
@@ -171,8 +172,8 @@ main.vem { animation: vem .2s ease-out; }
 <header>
   <h1>Meu 2027</h1>
   <div><span id="sinal" role="status">
-    <svg id="antena" viewBox="0 0 24 24" role="img" aria-label="Sem internet" hidden><path d="M12 9v1L7 21M12 10l5 11M9 17h6M8.5 11.5a5 5 0 0 1 0-7M15.5 4.5a5 5 0 0 1 0 7M5.5 14a8.5 8.5 0 0 1 0-12M18.5 2a8.5 8.5 0 0 1 0 12M3 3l18 18"/></svg>
-    <span id="pendente"></span></span><button id="tema" type="button">◐</button></div>
+    <svg id="antena" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 9v1L7 21M12 10l5 11M9 17h6M8.5 11.5a5 5 0 0 1 0-7M15.5 4.5a5 5 0 0 1 0 7M5.5 14a8.5 8.5 0 0 1 0-12M18.5 2a8.5 8.5 0 0 1 0 12M3 3l18 18"/></svg>
+    <span id="antena-texto" class="so-leitor"></span><span id="pendente"></span></span><button id="tema" type="button">◐</button></div>
 </header>
 <nav class="abas" aria-label="Páginas">
   <a id="aba-dia">Dia</a><a id="aba-semana">Semana</a><a id="aba-livros" href="#livros">Livros</a>
@@ -876,6 +877,7 @@ function enviar() {
     const fila = lerFila();
     for (const [k, v] of Object.entries(novas)) if (fila[k] === v && !enviando.has(k)) delete fila[k];
     gravarFila(fila);
+    desde = Date.now(); // está salvando, mesmo que já tenha mais coisa na fila
     mostrarConta();
   }).catch(() => {
     limpar();
@@ -894,9 +896,10 @@ function mostrarSinal() {
   if (agora !== causa) desde = Date.now();
   causa = agora;
   const passou = causa && Date.now() - desde >= ESPERA_MS;
-  const antena = semNet || (passou && causa === "conexão");
+  const antena = semNet;
   $("antena").toggleAttribute("hidden", !antena);
-  $("pendente").textContent = passou && !antena ? "não salvou na conta" : "";
+  $("antena-texto").textContent = antena ? "Sem internet" : "";
+  $("pendente").textContent = passou && causa === "fila" ? "não salvou" : "";
   clearTimeout(conferir);
   if (causa && !passou) conferir = setTimeout(mostrarSinal, ESPERA_MS - (Date.now() - desde) + 50);
 }
@@ -1188,7 +1191,13 @@ $("instalar").onclick = async () => {
   $("como-instalar").hidden = false;
 };
 // Atualiza ao voltar para a página (o dia pode ter virado) ou ao mudar em outra aba.
-document.addEventListener("visibilitychange", () => { if (!document.hidden) desenhar(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  desenhar();
+  desde = Date.now(); // com o celular guardado a conexão cai: dá um tempo para ela voltar
+  mostrarSinal();
+  carregarFirebase();
+});
 window.addEventListener("storage", () => { aplicarTema(lerTema()); desenhar(); });
 {
   const hoje = new Date(), dia = (n) => iso(somaDias(hoje, n)), feitos = {}, esportes = {};
