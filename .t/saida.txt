@@ -13,6 +13,7 @@ ok esporte: outro dia não mistura, desmarcar esconde, semana igual
 ok esporte sem internet: guarda e sobe depois
 ok versão antiga aberta em outro aparelho não apaga o esporte
 ok rascunho: vazio não esconde valor novo; trocar de dia e esconder o app guardam
+ok Outro aberto e vazio não apaga o que chegou de outro aparelho
 ok larguras
 erros de página: []
 TUDO OK
