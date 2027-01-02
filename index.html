@@ -33,6 +33,7 @@ html[data-tema="grafite"] {
   --ambar: #ff8a2a; --sobre-ambar: #1f1a1c; --caneta: #b57bff;
 }
 * { box-sizing: border-box; }
+html, body { overscroll-behavior-x: none; } /* arrastar pro lado troca de aba, não volta a página */
 [hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: 480px; min-height: 100vh; padding: 14px 18px calc(40px + env(safe-area-inset-bottom));
@@ -87,6 +88,8 @@ h3 { font-size: 22px; color: var(--tinta2); margin-top: 12px; }
 .habito .linha { font-size: 22px; line-height: 1.1; min-height: 44px; }
 .habito .linha > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .habito .seq { margin: 0 0 6px; font-size: 18px; color: var(--suave); }
+.qual { display: grid; gap: 6px; margin: 0 0 8px 38px; }
+.qual select, .qual input { height: 44px; }
 .abrir { display: inline-flex; align-items: center; min-height: 30px; font-size: 18px; color: var(--tinta2); text-decoration: underline dotted; text-underline-offset: 4px; }
 #habitos-dia .abrir { display: flex; width: fit-content; min-height: 36px; margin: 0 0 4px 38px; }
 .seq .abrir { margin: -4px 0; }
@@ -118,7 +121,7 @@ input, select { display: block; width: 100%; height: 48px; padding: 0 10px; colo
 #google:disabled { opacity: .6; cursor: default; }
 #sinal { align-self: center; display: flex; padding: 0 8px; color: var(--vermelho); white-space: nowrap; }
 #antena { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#antena .vao { stroke: var(--papel); stroke-width: 5; }
+#antena .vao { stroke: var(--papel); stroke-width: 4.5; }
 #tema { width: 46px; height: 46px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--suave); font-size: 24px; }
 #nova-tarefa { grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; margin-top: 4px; }
 #nova-tarefa input { padding: 0 2px; border-width: 0 0 2px; border-color: var(--regua); border-radius: 0; background: none; font-size: 22px; }
@@ -160,7 +163,7 @@ main.vem { animation: vem .2s ease-out; }
 <header>
   <h1>Meu 2027</h1>
   <div><span id="sinal" role="status">
-    <svg id="antena" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 9v13M7 13.5a7.5 7.5 0 0 1 0-10.5M17 3a7.5 7.5 0 0 1 0 10.5"/><path class="vao" d="M3 3l18 18"/><path d="M3 3l18 18"/></svg>
+    <svg id="antena" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 10v12M8.5 12.5a5 5 0 0 1 0-7M15.5 5.5a5 5 0 0 1 0 7M5 15.5a9.5 9.5 0 0 1 0-13M19 2.5a9.5 9.5 0 0 1 0 13"/><path class="vao" d="M3 3l18 18"/><path d="M3 3l18 18"/></svg>
     <span id="antena-texto" class="so-leitor"></span><span id="pendente"></span></span><button id="tema" type="button">◐</button></div>
 </header>
 <nav class="abas" aria-label="Páginas">
@@ -253,6 +256,7 @@ const INICIAIS = [
 ];
 // Pelo nome, para valer também nos hábitos já salvos, sem mexer nos dados.
 const LINKS = [{ nome: /curso da coders/i, texto: "abrir curso →", href: "https://app.coders.com.br/cursos" }];
+const ESPORTES = ["Natação", "Treino", "Beach tennis", "Caminhada na praia"];
 const LETRAS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const TEMAS = ["papel", "neon", "grafite"];
@@ -291,14 +295,15 @@ function mostrarErro(texto) {
 function carregar() {
   try {
     const texto = localStorage.getItem(CHAVE);
-    if (texto === null) return { habitos: INICIAIS.map((h) => ({ ...h })), feitos: {}, leituras: [], tarefas: {}, links: [] };
+    if (texto === null) return { habitos: INICIAIS.map((h) => ({ ...h })), feitos: {}, leituras: [], tarefas: {}, links: [], esportes: {} };
     const lido = JSON.parse(texto);
     if (!Array.isArray(lido.habitos) || !lido.feitos) throw new Error("formato inválido");
     // Campos que não existiam nas primeiras versões.
     if (lido.leituras === undefined) lido.leituras = [];
     if (lido.tarefas === undefined) lido.tarefas = {};
     if (lido.links === undefined) lido.links = [];
-    if (!Array.isArray(lido.links) || !Array.isArray(lido.leituras) || !lido.tarefas) throw new Error("formato inválido");
+    if (lido.esportes === undefined) lido.esportes = {};
+    if (!lido.esportes || !Array.isArray(lido.links) || !Array.isArray(lido.leituras) || !lido.tarefas) throw new Error("formato inválido");
     return lido;
   } catch (e) {
     return null;
@@ -323,7 +328,7 @@ function animarNovos(antes) {
 }
 
 // Relê antes de alterar, para não sobrescrever mudanças feitas em outra aba.
-function alterar(mudanca) {
+function alterar(mudanca, redesenhar = true) {
   const atual = carregar();
   let erro = "";
   if (atual) {
@@ -336,10 +341,12 @@ function alterar(mudanca) {
       erro = "Não foi possível salvar neste navegador.";
     }
   }
-  const antes = feitosNaTela();
-  $("conteudo").classList.remove("treme");
-  desenhar();
-  animarNovos(antes);
+  if (redesenhar) {
+    const antes = feitosNaTela();
+    $("conteudo").classList.remove("treme");
+    desenhar();
+    animarNovos(antes);
+  } else dados = carregar();
   if (erro) mostrarErro(erro);
   enviar();
 }
@@ -423,6 +430,63 @@ function botaoMarcar(chave, texto, marcado, aoTocar, detalhe) {
   return b;
 }
 
+// Qual esporte foi: opcional, e só aparece com o hábito marcado. Fica à parte da marcação,
+// em esportes["esporte|2027-01-04"], então o que já foi marcado não muda.
+const ehEsporte = (h) => h.id === "esporte" || /esporte/i.test(h.nome);
+let rascunho = null; // { chave, texto, mexeu } do "Outro" ainda não guardado: sobrevive se a tela for redesenhada
+let desenhando = false;
+// Sem redesenhar: trocar a tela no meio de um toque faria o toque se perder.
+function guardarRascunho() {
+  if (!rascunho?.mexeu) return; // só tocou em "Outro": não apaga o que outro aparelho possa ter guardado
+  rascunho.mexeu = false;
+  const { chave } = rascunho, texto = rascunho.texto.trim();
+  if ((dados.esportes[chave] || "") === texto) return;
+  alterar((d) => {
+    if (texto) d.esportes[chave] = texto;
+    else delete d.esportes[chave];
+  }, false);
+}
+function qualEsporte(chave) {
+  const atual = dados.esportes[chave] || "";
+  const escrevendo = rascunho?.chave === chave && (rascunho.mexeu || !atual);
+  const outro = escrevendo || (atual && !ESPORTES.includes(atual));
+  const escolher = (nome) => {
+    rascunho = nome === "Outro" ? { chave, texto: "" } : null;
+    alterar((d) => {
+      if (nome && !rascunho) d.esportes[chave] = nome;
+      else delete d.esportes[chave];
+    });
+    if (rascunho) document.querySelector(`[data-chave="${CSS.escape("outro|" + chave)}"]`)?.focus();
+  };
+  const el = criar("div", "qual");
+  const lista = criar("select");
+  lista.dataset.chave = "qual|" + chave;
+  lista.setAttribute("aria-label", "Qual esporte");
+  lista.append(new Option("qual esporte?", ""), ...[...ESPORTES, "Outro"].map((n) => new Option(n)));
+  lista.value = outro ? "Outro" : atual;
+  lista.onchange = () => escolher(lista.value);
+  el.append(lista);
+  if (outro) {
+    const campo = criar("input");
+    campo.dataset.chave = "outro|" + chave;
+    campo.value = escrevendo ? rascunho.texto : atual;
+    campo.maxLength = 40;
+    campo.placeholder = "qual foi?";
+    campo.autocomplete = "off";
+    campo.enterKeyHint = "done";
+    campo.setAttribute("aria-label", "Qual foi o outro esporte");
+    campo.oninput = () => { rascunho = { chave, texto: campo.value, mexeu: true }; };
+    campo.onblur = () => {
+      if (desenhando) return; // o campo volta já com o rascunho
+      guardarRascunho();
+      if (rascunho?.texto.trim()) rascunho = null;
+    };
+    campo.onkeydown = (e) => { if (e.key === "Enter") campo.blur(); };
+    el.append(campo);
+  }
+  return el;
+}
+
 function botaoTirar(simbolo, rotulo, aoTocar) {
   const b = criar("button", "tirar", simbolo);
   b.type = "button";
@@ -493,6 +557,7 @@ function desenharDia(r) {
     b.append(criar("span", "pontos"), conta(h, inicio));
     linha.append(b);
     $("habitos-dia").append(linha);
+    if (ehEsporte(h) && dados.feitos[chave]) $("habitos-dia").append(qualEsporte(chave));
     const link = linkDoHabito(h);
     if (link) $("habitos-dia").append(link);
   }
@@ -647,10 +712,14 @@ function desenhar() {
     else $("aba-" + tela).removeAttribute("aria-current");
   }
   if (!dados) return;
+  desenhando = true;
   desenharPasso(r);
   ({ dia: desenharDia, semana: desenharSemana, livros: desenharLivros })[r.tela](r);
   desenharLinks();
-  if (foco) document.querySelector(`[data-chave="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+  desenhando = false;
+  const volta = foco && document.querySelector(`[data-chave="${CSS.escape(foco)}"]`);
+  volta?.focus({ preventScroll: true });
+  if (volta?.matches("input")) volta.setSelectionRange(volta.value.length, volta.value.length);
 }
 
 // ---- Conta do Google e sincronização ----
@@ -704,6 +773,9 @@ function diferenca(antes, depois) {
   }
   for (const k of Object.keys(depois.feitos)) if (!antes.feitos[k]) m[`feitos/${k}`] = true;
   for (const k of Object.keys(antes.feitos)) if (!depois.feitos[k]) m[`feitos/${k}`] = null;
+  for (const k of Object.keys({ ...antes.esportes, ...depois.esportes })) {
+    if (antes.esportes[k] !== depois.esportes[k]) m[`esportes/${k}`] = depois.esportes[k] ?? null;
+  }
   return m;
 }
 
@@ -734,6 +806,7 @@ function montar(remoto, fila) {
     leituras: lista(tudo.leituras, "titulo").filter((l) => l.mes),
     tarefas,
     links: lista(tudo.links, "url").filter((l) => l.nome),
+    esportes: tudo.esportes || {},
   };
 }
 
@@ -753,9 +826,10 @@ function ligarConta(remoto, uid) {
     }
     const noDois = itens(conta);
     const m = {};
-    for (const [caminho, valor] of Object.entries(diferenca({ habitos: [], leituras: [], tarefas: {}, feitos: {}, links: [] }, local))) {
+    for (const [caminho, valor] of Object.entries(diferenca({ habitos: [], leituras: [], tarefas: {}, feitos: {}, links: [], esportes: {} }, local))) {
       const item = caminho.slice(0, caminho.lastIndexOf("/"));
-      if (item === "feitos" ? !conta.feitos[caminho.slice(7)] : !noDois[item]) m[caminho] = valor;
+      const [mapa, chave] = [item, caminho.slice(item.length + 1)];
+      if (mapa === "feitos" || mapa === "esportes" ? !conta[mapa][chave] : !noDois[item]) m[caminho] = valor;
     }
     gravarFila({ ...m, versao: 1 });
   }
@@ -786,7 +860,15 @@ function enviar() {
   mostrarConta();
   if (!ouvindo) return;
   const novas = Object.fromEntries(Object.entries(lerFila()).filter(([k, v]) => !enviando.has(k) || enviando.get(k) !== v));
-  if (!Object.keys(novas).length) return;
+  // O esporte vai à parte: se o banco recusar esse campo, as marcações salvam do mesmo jeito.
+  const doEsporte = ([k]) => k.startsWith("esportes/");
+  enviarJuntas(Object.entries(novas).filter((x) => !doEsporte(x)));
+  enviarJuntas(Object.entries(novas).filter(doEsporte));
+}
+
+function enviarJuntas(lista) {
+  if (!lista.length) return;
+  const novas = Object.fromEntries(lista);
   for (const [k, v] of Object.entries(novas)) enviando.set(k, v);
   const limpar = () => { for (const [k, v] of Object.entries(novas)) if (enviando.get(k) === v) enviando.delete(k); };
   fb.update(fb.ref(fb.banco, "usuarios/" + usuario.uid), novas).then(() => {
@@ -952,16 +1034,54 @@ $("livro").onsubmit = (e) => {
   editarLeitura(null);
 };
 
+// ---- Arrastar pro lado troca de aba ----
+// As bordas ficam para o gesto de voltar do Android. Rolar a página ou tocar num hábito não conta.
+const ABAS = ["dia", "semana", "livros"];
+const BORDA = 32, DISTANCIA = 60;
+let arrasto = null;
+let arrastou = 0; // 1 = foi para a aba da direita, -1 = para a da esquerda
+document.addEventListener("touchstart", (e) => {
+  const [t, outro] = e.touches;
+  arrasto = !outro && t.clientX > BORDA && t.clientX < innerWidth - BORDA && (visualViewport?.scale || 1) === 1 &&
+    !document.body.classList.contains("fora") && !e.target.closest("input, select") &&
+    !$("tarefa").value.trim() // trocar de aba apagaria o que está sendo escrito
+    ? { x: t.clientX, y: t.clientY, firme: false } : null;
+}, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  if (!arrasto || arrasto.firme) return;
+  const dx = Math.abs(e.touches[0].clientX - arrasto.x), dy = Math.abs(e.touches[0].clientY - arrasto.y);
+  if (Math.max(dx, dy) < 10) return;
+  if (dx > dy) arrasto.firme = true;
+  else arrasto = null; // começou rolando a página
+}, { passive: true });
+document.addEventListener("touchcancel", () => { arrasto = null; });
+document.addEventListener("touchend", (e) => {
+  const a = arrasto;
+  arrasto = null;
+  if (!a?.firme || !getSelection().isCollapsed) return;
+  const dx = e.changedTouches[0].clientX - a.x, dy = e.changedTouches[0].clientY - a.y;
+  if (Math.abs(dx) < DISTANCIA || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  const lado = dx < 0 ? 1 : -1;
+  const aba = ABAS[ABAS.indexOf(rota().tela) + lado];
+  if (!aba) return;
+  arrastou = lado;
+  location.hash = $("aba-" + aba).hash;
+});
+
 let ultima = rota();
 window.addEventListener("hashchange", () => {
   $("nova-tarefa").reset();
   editandoHabitos = false;
+  guardarRascunho();
+  rascunho = null;
   desenhar();
   scrollTo(0, 0);
   const r = rota(), c = $("conteudo");
   c.classList.remove("vem", "treme");
-  if (r.tela === ultima.tela && +r.data !== +ultima.data) {
-    c.style.setProperty("--de", r.data > ultima.data ? "36px" : "-36px");
+  const passou = r.tela === ultima.tela ? r.data - ultima.data : arrastou;
+  arrastou = 0;
+  if (passou) {
+    c.style.setProperty("--de", passou > 0 ? "36px" : "-36px");
     void c.offsetWidth; // recomeça a animação em toques seguidos
     c.classList.add("vem");
   }
@@ -1076,7 +1196,7 @@ mostrarInstalar();
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 // Atualiza ao voltar para a página (o dia pode ter virado) ou ao mudar em outra aba.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
+  if (document.hidden) return guardarRascunho();
   desenhar();
   desde = Date.now(); // com o celular guardado a conexão cai: dá um tempo para ela voltar
   mostrarSinal();
