@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6efdc">
-<title>Prévia do app de hábitos</title>
-<meta name="claude:search" content="Prévia de um app de hábitos em visual de comanda de papel, com dados inventados. A pessoa arrasta o dedo para o lado, a tela acompanha e troca entre Dia, Semana e Livros.">
+<title>Prévia do carimbo de dia pago</title>
+<meta name="claude:search" content="Prévia de um app de hábitos em visual de comanda de papel, com dados inventados. A pessoa compara o carimbo atual de dia pago com quatro opções e vê cada um bater na tela.">
 <meta name="apple-mobile-web-app-title" content="Meu 2027">
 <style>
 /* Visual do tô lisa (MIT, Fernando Costa). Fontes embutidas: VT323, (c) 2011 The VT323 Project Authors,
@@ -158,12 +158,36 @@ main.vem { animation: vem .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 /* Barra da prévia: não faz parte do app */
 #previa { margin: -14px -18px 14px; padding: 10px 18px 12px; background: #222; color: #fff8e6; font-size: 18px; }
-#previa p { margin: 0; }
+#previa p { margin: 0 0 8px; }
+#previa div { display: grid; grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr)); gap: 6px; }
+#previa { position: sticky; top: 0; z-index: 2; }
+#previa button { min-height: 44px; padding: 0; border: 2px solid #8d7f62; border-radius: 5px; background: none; color: #fff8e6; font-size: 20px; line-height: 1; }
+#previa button[aria-pressed="true"] { background: #fff8e6; color: #222; border-color: #fff8e6; }
+@keyframes carimba { 0% { opacity: 0; transform: rotate(calc(var(--giro, -5deg) - 11deg)) scale(2.6); } 60% { opacity: 1; transform: rotate(calc(var(--giro, -5deg) + 1deg)) scale(.94); } 100% { transform: rotate(var(--giro, -5deg)); } }
+@keyframes imprime { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.c1, .c2, .c3 { font-family: "VT323", monospace; text-transform: uppercase; transform: rotate(var(--giro)); }
+/* 1. quadrado, duas linhas e moldura dupla */
+.c1 { --giro: -7deg; display: inline-grid; place-content: center; width: 96px; height: 96px; margin-top: 26px; padding: 0; font-size: 44px; line-height: .78; letter-spacing: 1px; text-align: center;
+  border: 4px solid; border-radius: 7px; outline: 2px solid; outline-offset: 3px; }
+.c1 b { font-weight: 400; } .c1 b:first-child { letter-spacing: 8px; margin-right: -8px; }
+/* 2. retângulo de caixa, com a data */
+.c2 { --giro: -3deg; display: inline-block; margin-top: 24px; padding: 0; color: var(--verde); font-size: 36px; line-height: 1; letter-spacing: 2px; border: 3px solid; border-radius: 3px; }
+.c2 b { display: block; padding: 3px 14px 2px; font-weight: 400; } .c2 small { display: block; padding: 2px 0 3px; font-size: 20px; border-top: 2px solid; }
+/* 3. selo picotado, cheio de cor */
+.c3 { --giro: 5deg; display: inline-grid; place-content: center; justify-items: center; gap: 2px; width: 96px; height: 108px; margin-top: 24px; padding: 0; border: 0; border-radius: 0; background: var(--ambar); color: var(--sobre-ambar); font-size: 30px; line-height: .8;
+  --furos: radial-gradient(circle 3.6px, #0000 96%, #000) -6px -6px / 12px 12px; --miolo: linear-gradient(#000 0 0) center / calc(100% - 12px) calc(100% - 12px) no-repeat; -webkit-mask: var(--furos), var(--miolo); mask: var(--furos), var(--miolo); }
+.c3 svg { width: 34px; height: 34px; margin-bottom: 4px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; } .c3 b { font-weight: 400; }
+.carimbo.c3.novo path { animation: none; }
+/* 4. sem carimbo: a linha de total da comanda */
+.c4 { display: flex; align-items: baseline; gap: 8px; margin-top: 24px; padding: 6px 0 5px; font: 30px/1 "VT323", monospace; color: var(--tinta); border: 0; border-block: 4px double var(--tinta); border-radius: 0; transform: none; }
+.c4 i { flex: 1; border-bottom: 3px dotted var(--regua); }
+.carimbo.c4.novo { animation: imprime .5s .35s steps(18) backwards; }
 </style>
 </head>
 <body class="fora">
 <aside id="previa" aria-label="Controles da prévia">
-  <p>Prévia com dados inventados. Arraste o dedo pro lado, devagar e rápido.</p>
+  <p>Dados inventados. Escolha um número e veja ele bater.</p>
+  <div><button type="button" data-op="0">hoje</button><button type="button" data-op="1">1</button><button type="button" data-op="2">2</button><button type="button" data-op="3">3</button><button type="button" data-op="4">4</button></div>
 </aside>
 <section id="login" hidden>
   <h1>Meu 2027</h1>
@@ -249,6 +273,7 @@ const caixa = new Map();
 const localStorage = { getItem: (k) => caixa.get(k) ?? null, setItem: (k, v) => { caixa.set(k, String(v)); }, removeItem: (k) => { caixa.delete(k); } };
 const confirm = () => true;
 let semNet = false;
+let opcao = 1;
 const CHAVE = "habitos2027";
 const CHAVE_TEMA = "habitos2027-tema";
 const CHAVE_CONTA = "habitos2027-conta"; // uid da conta já ligada a este aparelho
@@ -339,7 +364,7 @@ function animarNovos(antes) {
   for (const [chave, el] of feitosNaTela()) {
     if (antes.has(chave)) continue;
     el.classList.add("novo");
-    if (chave !== "carimbo") continue;
+    if (chave !== "carimbo" || opcao === 4) continue;
     $("conteudo").classList.remove("vem");
     $("conteudo").classList.add("treme");
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setTimeout(() => navigator.vibrate?.(35), 640);
@@ -599,7 +624,18 @@ function desenharDia(r) {
 
   const [feitos, total] = placar(dia);
   $("carimbo").replaceChildren();
-  if (total && feitos === total) $("carimbo").append(criar("span", "carimbo", "Dia pago"));
+  if (total && feitos === total) $("carimbo").append(desenharCarimbo(r, feitos, total));
+}
+
+function desenharCarimbo(r, feitos, total) {
+  if (!opcao) return criar("span", "carimbo", "Dia pago");
+  const el = criar(opcao === 4 ? "div" : "span", "carimbo c" + opcao);
+  const mes = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"][r.data.getMonth()];
+  if (opcao === 1) el.append(criar("b", "", "Dia"), criar("b", "", "pago"));
+  if (opcao === 2) el.append(criar("b", "", "Dia pago"), criar("small", "", `${String(r.data.getDate()).padStart(2, "0")} ${mes} ${r.data.getFullYear()}`));
+  if (opcao === 3) el.append(visto(), criar("b", "", "Dia"), criar("b", "", "pago"));
+  if (opcao === 4) el.append(criar("span", "", "Dia pago"), criar("i"), criar("span", "", `${feitos}/${total}`));
+  return el;
 }
 
 function desenharSemana(r) {
@@ -1329,13 +1365,13 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("storage", () => { aplicarTema(lerTema()); desenhar(); });
 {
   const hoje = new Date(), dia = (n) => iso(somaDias(hoje, n)), feitos = {}, esportes = {};
-  for (const n of [-1, -2, -4, -5, -8, -9, -10, -12, -13]) feitos[`ler|${dia(n)}`] = true;
+  for (const n of [0, -1, -2, -4, -5, -8, -9, -10, -12, -13]) feitos[`ler|${dia(n)}`] = true;
   for (const n of [0, -2, -5, -7, -9, -11]) feitos[`esporte|${dia(n)}`] = true;
-  for (const n of [-1, -3, -4]) feitos[`curso|${dia(n)}`] = true;
+  for (const n of [0, -1, -3, -4]) feitos[`curso|${dia(n)}`] = true;
   esportes[`esporte|${dia(-2)}`] = "Natação";
   localStorage.setItem(CHAVE, JSON.stringify({
     habitos: INICIAIS, feitos, esportes, links: [],
-    tarefas: { [dia(0)]: [{ id: "t1", texto: "comprar café", feita: true }, { id: "t2", texto: "marcar o dentista", feita: false }] },
+    tarefas: { [dia(0)]: [{ id: "t1", texto: "comprar café", feita: true }] },
     leituras: [{ id: "l1", mes: "2027-01", titulo: "Um livro de exemplo", autor: "Autora Inventada", pontos: 1, lido: false }],
   }));
 }
@@ -1344,6 +1380,20 @@ usuario = { uid: "previa" };
 conectado = true;
 enfileirar = () => {};
 $("sair").onclick = null;
+// Desmarca a última coisa do dia e marca de novo, pelo mesmo caminho de um toque de verdade.
+const bater = () => {
+  assentar();
+  if (rota().tela !== "dia" || +rota().data !== +rota().hoje) { location.hash = "#hoje"; setTimeout(bater, 80); return; }
+  const dia = iso(rota().data);
+  const marcar = (v) => (d) => { for (const h of d.habitos) d.feitos[`${h.id}|${dia}`] = true; for (const t of d.tarefas[dia] || []) t.feita = true; if (d.tarefas[dia]?.[0]) d.tarefas[dia][0].feita = v; };
+  alterar(marcar(false));
+  $("nova-tarefa").scrollIntoView({ block: "center" });
+  setTimeout(() => { alterar(marcar(true)); $("carimbo").scrollIntoView({ block: "center", behavior: "smooth" }); }, 350);
+};
+const botoes = [...document.querySelectorAll("[data-op]")];
+const escolherOpcao = (n) => { opcao = n; for (const b of botoes) b.setAttribute("aria-pressed", String(Number(b.dataset.op) === n)); };
+for (const b of botoes) b.onclick = () => { escolherOpcao(Number(b.dataset.op)); bater(); };
+escolherOpcao(1);
 aplicarTema(lerTema());
 desenhar();
 mostrarConta();
