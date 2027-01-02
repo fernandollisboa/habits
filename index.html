@@ -125,6 +125,8 @@ details { margin-top: 26px; }
 summary { min-height: 46px; line-height: 46px; cursor: pointer; list-style: none; color: var(--tinta2); text-decoration: underline dotted; text-underline-offset: 5px; }
 summary::-webkit-details-marker { display: none; }
 details[open] summary { text-decoration: none; }
+#atalhos { margin-top: 30px; padding-top: 12px; border-top: 2px dotted var(--regua); }
+.atalho { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 46px; overflow-wrap: anywhere; color: inherit; text-decoration: underline dotted; text-underline-offset: 5px; }
 .rodape { margin-top: 30px; text-align: center; color: var(--suave); font-size: 19px; }
 .rodape button { min-height: 46px; padding: 0 12px; border: 0; background: none; text-decoration: underline dotted; text-underline-offset: 5px; }
 .rodape + .rodape { margin-top: 6px; }
@@ -203,6 +205,18 @@ main.vem { animation: vem .2s ease-out; }
     </form>
     </details>
   </section>
+
+  <section id="atalhos" aria-label="Links">
+    <div id="links"></div>
+    <details id="abre-link">
+    <summary id="link-acao"></summary>
+    <form id="link">
+      <label class="largo">Nome <input id="link-nome" required maxlength="40" autocomplete="off" placeholder="Resoluções"></label>
+      <label class="largo">Endereço <input id="link-url" type="url" inputmode="url" required maxlength="500" autocomplete="off" placeholder="colar aqui"></label>
+      <button class="botao largo">Guardar</button>
+    </form>
+    </details>
+  </section>
 </main>
 <div id="lembra" class="rodape" hidden>
   <button id="lembrete" type="button" aria-pressed="false"></button>
@@ -278,13 +292,14 @@ function mostrarErro(texto) {
 function carregar() {
   try {
     const texto = localStorage.getItem(CHAVE);
-    if (texto === null) return { habitos: INICIAIS.map((h) => ({ ...h })), feitos: {}, leituras: [], tarefas: {} };
+    if (texto === null) return { habitos: INICIAIS.map((h) => ({ ...h })), feitos: {}, leituras: [], tarefas: {}, links: [] };
     const lido = JSON.parse(texto);
     if (!Array.isArray(lido.habitos) || !lido.feitos) throw new Error("formato inválido");
     // Campos que não existiam nas primeiras versões.
     if (lido.leituras === undefined) lido.leituras = [];
     if (lido.tarefas === undefined) lido.tarefas = {};
-    if (!Array.isArray(lido.leituras) || !lido.tarefas) throw new Error("formato inválido");
+    if (lido.links === undefined) lido.links = [];
+    if (!Array.isArray(lido.links) || !Array.isArray(lido.leituras) || !lido.tarefas) throw new Error("formato inválido");
     return lido;
   } catch (e) {
     return null;
@@ -589,6 +604,39 @@ function editarLeitura(l) {
   $("livro-cancelar").hidden = !l;
 }
 
+// Só endereços https: um "javascript:" colado aqui viraria código rodando na página.
+function lerEndereco(texto) {
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(texto) ? texto : "https://" + texto);
+    return u.protocol === "https:" && u.hostname.includes(".") ? u.href : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Links pessoais, em todas as abas. Ficam nos dados da conta, nunca no código, que é público.
+function desenharLinks() {
+  const editar = $("abre-link").open;
+  $("link-acao").textContent = editar ? "pronto" : dados.links.length ? "editar links" : "+ link";
+  $("links").replaceChildren();
+  for (const l of dados.links) {
+    const url = lerEndereco(l.url);
+    if (!url) continue;
+    const linha = criar("div", "linha");
+    const a = ligacao(url, `${l.nome} →`);
+    a.className = "atalho";
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    linha.append(a);
+    if (editar) {
+      linha.append(botaoTirar("✕", `Remover ${l.nome}`, () => {
+        if (confirm(`Remover o link "${l.nome}"?`)) alterar((d) => { d.links = d.links.filter((x) => x.id !== l.id); });
+      }));
+    }
+    $("links").append(linha);
+  }
+}
+
 function desenhar() {
   const foco = document.activeElement?.dataset?.chave;
   const r = rota();
@@ -607,6 +655,7 @@ function desenhar() {
   if (!dados) return;
   desenharPasso(r);
   ({ dia: desenharDia, semana: desenharSemana, livros: desenharLivros })[r.tela](r);
+  desenharLinks();
   if (foco) document.querySelector(`[data-chave="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -643,6 +692,7 @@ function itens(d) {
   const por = (prefixo, { id, ...campos }) => { mapa[`${prefixo}/${id}`] = campos; };
   for (const h of d.habitos) por("habitos", h);
   for (const l of d.leituras) por("leituras", l);
+  for (const l of d.links) por("links", l);
   for (const [dia, lista] of Object.entries(d.tarefas)) for (const t of lista) por(`tarefas/${dia}`, t);
   return mapa;
 }
@@ -689,6 +739,7 @@ function montar(remoto, fila) {
     feitos: tudo.feitos || {},
     leituras: lista(tudo.leituras, "titulo").filter((l) => l.mes),
     tarefas,
+    links: lista(tudo.links, "url").filter((l) => l.nome),
   };
 }
 
@@ -708,7 +759,7 @@ function ligarConta(remoto, uid) {
     }
     const noDois = itens(conta);
     const m = {};
-    for (const [caminho, valor] of Object.entries(diferenca({ habitos: [], leituras: [], tarefas: {}, feitos: {} }, local))) {
+    for (const [caminho, valor] of Object.entries(diferenca({ habitos: [], leituras: [], tarefas: {}, feitos: {}, links: [] }, local))) {
       const item = caminho.slice(0, caminho.lastIndexOf("/"));
       if (item === "feitos" ? !conta.feitos[caminho.slice(7)] : !noDois[item]) m[caminho] = valor;
     }
@@ -886,6 +937,20 @@ $("livro").onsubmit = (e) => {
     else d.leituras.push({ id: novoId("l"), ...campos, lido: false });
   });
   editarLeitura(null);
+};
+$("abre-link").ontoggle = () => { if (dados) desenharLinks(); };
+$("link").noValidate = true;
+$("link").onsubmit = (e) => {
+  e.preventDefault();
+  const nome = $("link-nome").value.trim();
+  const url = lerEndereco($("link-url").value.trim());
+  if (!nome || !url) {
+    mostrarErro(nome ? "Confira o endereço: precisa ser um link https." : "Informe um nome para o link.");
+    return;
+  }
+  alterar((d) => { d.links.push({ id: novoId("k"), nome, url }); });
+  e.target.reset();
+  $("abre-link").open = false;
 };
 
 let ultima = rota();
