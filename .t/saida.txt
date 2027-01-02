@@ -1,0 +1,29 @@
+ok a limpo: sem adição, sem salvando, dados iguais
+ok a sem links guardados: seção some
+ok a sem internet: antena, marca guardada, sobe depois
+ok a internet do celular ok mas sem conexão com o banco: antena após 6 s
+ok a falha com internet: avisa e some quando salva
+ok b limpo: sem adição, sem salvando, dados iguais
+ok b sem links guardados: seção some
+ok b sem internet: antena, marca guardada, sobe depois
+ok b internet do celular ok mas sem conexão com o banco: antena após 6 s
+ok b falha com internet: avisa e some quando salva
+ok arrastar: ordem das abas, ida e volta
+FALHOU arrastar em cima do hábito não marca; toque marca AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ undefined
+- true
+
+ok não troca: vertical, diagonal, borda, curto, curva, texto escrito, campo, dois dedos
+ok rolagem vertical continua
+ok esporte botões: escolher, trocar, desmarcar, Outro, sincroniza
+ok prévia: as duas versões, antena, larguras
+FALHOU prévia dentro de moldura isolada AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+'Dia' !== 'Semana'
+
+    at file:///home/runner/work/habits/habits/.t/t.mjs:52:513
+    at async caso (file:///home/runner/work/habits/habits/.t/t.mjs:12:29)
+erros de página: []
+FALHAS: 2
