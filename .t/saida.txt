@@ -10,6 +10,8 @@ ok fluida: dado novo no meio do arrasto não trava
 ok fluida: com a página rolada não pula
 ok fluida: rolar vertical não anda de lado; segundo dedo cancela
 ok prévia nova: arrasta em moldura isolada
+ok revisão: janela igual no meio do arrasto, aba curta não pula, sem repetir animação
+ok revisão: esconder o app no meio não deixa torto; tela larga recorta na coluna
 ok larguras
 erros de página: []
 TUDO OK
