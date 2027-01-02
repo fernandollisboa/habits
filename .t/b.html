@@ -33,7 +33,7 @@ html[data-tema="grafite"] {
   --ambar: #ff8a2a; --sobre-ambar: #1f1a1c; --caneta: #b57bff;
 }
 * { box-sizing: border-box; }
-html { overscroll-behavior-x: none; } /* arrastar pro lado troca de aba, não volta a página */
+html, body { overscroll-behavior-x: none; } /* arrastar pro lado troca de aba, não volta a página */
 [hidden] { display: none !important; }
 body {
   margin: 0 auto; max-width: 480px; min-height: 100vh; padding: 14px 18px calc(40px + env(safe-area-inset-bottom));
@@ -434,18 +434,28 @@ function botaoMarcar(chave, texto, marcado, aoTocar, detalhe) {
 // em esportes["esporte|2027-01-04"], então o que já foi marcado não muda.
 const ehEsporte = (h) => h.id === "esporte" || /esporte/i.test(h.nome);
 let rascunho = null; // { chave, texto } do "Outro" ainda não guardado: sobrevive se a tela for redesenhada
+let desenhando = false;
+// Sem redesenhar: trocar a tela no meio de um toque faria o toque se perder.
+function guardarRascunho() {
+  if (!rascunho) return;
+  const { chave } = rascunho, texto = rascunho.texto.trim();
+  if ((dados.esportes[chave] || "") === texto) return;
+  alterar((d) => {
+    if (texto) d.esportes[chave] = texto;
+    else delete d.esportes[chave];
+  }, false);
+}
 function qualEsporte(chave) {
   const atual = dados.esportes[chave] || "";
   const escrevendo = rascunho?.chave === chave;
   const outro = escrevendo || (atual && !ESPORTES.includes(atual));
-  const guardar = (nome, redesenhar) => alterar((d) => {
-    if (nome) d.esportes[chave] = nome;
-    else delete d.esportes[chave];
-  }, redesenhar);
   const escolher = (nome) => {
     rascunho = nome === "Outro" ? { chave, texto: "" } : null;
-    guardar(rascunho ? "" : nome);
-    if (rascunho) document.querySelector(".qual input")?.focus();
+    alterar((d) => {
+      if (nome && !rascunho) d.esportes[chave] = nome;
+      else delete d.esportes[chave];
+    });
+    if (rascunho) document.querySelector(`[data-chave="${CSS.escape("outro|" + chave)}"]`)?.focus();
   };
   const el = criar("div", "qual");
   const lista = criar("select");
@@ -464,12 +474,11 @@ function qualEsporte(chave) {
     campo.autocomplete = "off";
     campo.enterKeyHint = "done";
     campo.setAttribute("aria-label", "Qual foi o outro esporte");
-    // Sem redesenhar: trocar a tela no meio de um toque faria o toque se perder.
     campo.oninput = () => { rascunho = { chave, texto: campo.value }; };
-    campo.onchange = () => {
-      const texto = campo.value.trim();
-      rascunho = texto ? null : { chave, texto: "" };
-      guardar(texto, false);
+    campo.onblur = () => {
+      if (desenhando) return; // o campo volta já com o rascunho
+      guardarRascunho();
+      if (rascunho?.texto.trim()) rascunho = null;
     };
     campo.onkeydown = (e) => { if (e.key === "Enter") campo.blur(); };
     el.append(campo);
@@ -702,10 +711,14 @@ function desenhar() {
     else $("aba-" + tela).removeAttribute("aria-current");
   }
   if (!dados) return;
+  desenhando = true;
   desenharPasso(r);
   ({ dia: desenharDia, semana: desenharSemana, livros: desenharLivros })[r.tela](r);
   desenharLinks();
-  if (foco) document.querySelector(`[data-chave="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+  desenhando = false;
+  const volta = foco && document.querySelector(`[data-chave="${CSS.escape(foco)}"]`);
+  volta?.focus({ preventScroll: true });
+  if (volta?.matches("input")) volta.setSelectionRange(volta.value.length, volta.value.length);
 }
 
 // ---- Conta do Google e sincronização ----
@@ -1050,6 +1063,8 @@ let ultima = rota();
 window.addEventListener("hashchange", () => {
   $("nova-tarefa").reset();
   editandoHabitos = false;
+  guardarRascunho();
+  rascunho = null;
   desenhar();
   scrollTo(0, 0);
   const r = rota(), c = $("conteudo");
@@ -1172,7 +1187,7 @@ mostrarInstalar();
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 // Atualiza ao voltar para a página (o dia pode ter virado) ou ao mudar em outra aba.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
+  if (document.hidden) return guardarRascunho();
   desenhar();
   desde = Date.now(); // com o celular guardado a conexão cai: dá um tempo para ela voltar
   mostrarSinal();
