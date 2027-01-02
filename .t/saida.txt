@@ -19,11 +19,6 @@ ok não troca: vertical, diagonal, borda, curto, curva, texto escrito, campo, do
 ok rolagem vertical continua
 ok esporte botões: escolher, trocar, desmarcar, Outro, sincroniza
 ok prévia: as duas versões, antena, larguras
-FALHOU prévia dentro de moldura isolada AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-
-'Dia' !== 'Semana'
-
-    at file:///home/runner/work/habits/habits/.t/t.mjs:52:513
-    at async caso (file:///home/runner/work/habits/habits/.t/t.mjs:12:29)
+ok prévia dentro de moldura isolada
 erros de página: []
-FALHAS: 2
+FALHAS: 1
