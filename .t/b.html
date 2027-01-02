@@ -88,9 +88,7 @@ h3 { font-size: 22px; color: var(--tinta2); margin-top: 12px; }
 .habito .linha { font-size: 22px; line-height: 1.1; min-height: 44px; }
 .habito .linha > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .habito .seq { margin: 0 0 6px; font-size: 18px; color: var(--suave); }
-.qual { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px 38px; }
-.opcao { min-height: 40px; padding: 0 10px; border: 2px solid var(--regua); border-radius: 5px; background: var(--cartao); font-size: 20px; line-height: 1; color: var(--tinta2); }
-.opcao[aria-pressed="true"] { border-color: var(--verde); background: var(--verde); color: var(--cartao); }
+.qual { display: grid; gap: 6px; margin: 0 0 8px 38px; }
 .qual select, .qual input { height: 44px; }
 .abrir { display: inline-flex; align-items: center; min-height: 30px; font-size: 18px; color: var(--tinta2); text-decoration: underline dotted; text-underline-offset: 4px; }
 #habitos-dia .abrir { display: flex; width: fit-content; min-height: 36px; margin: 0 0 4px 38px; }
@@ -123,7 +121,7 @@ input, select { display: block; width: 100%; height: 48px; padding: 0 10px; colo
 #google:disabled { opacity: .6; cursor: default; }
 #sinal { align-self: center; display: flex; padding: 0 8px; color: var(--vermelho); white-space: nowrap; }
 #antena { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#antena .vao { stroke: var(--papel); stroke-width: 5; }
+#antena .vao { stroke: var(--papel); stroke-width: 4.5; }
 #tema { width: 46px; height: 46px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--suave); font-size: 24px; }
 #nova-tarefa { grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; margin-top: 4px; }
 #nova-tarefa input { padding: 0 2px; border-width: 0 0 2px; border-color: var(--regua); border-radius: 0; background: none; font-size: 22px; }
@@ -165,7 +163,7 @@ main.vem { animation: vem .2s ease-out; }
 <header>
   <h1>Meu 2027</h1>
   <div><span id="sinal" role="status">
-    <svg id="antena" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 9v13M7 13.5a7.5 7.5 0 0 1 0-10.5M17 3a7.5 7.5 0 0 1 0 10.5"/><path class="vao" d="M3 3l18 18"/><path d="M3 3l18 18"/></svg>
+    <svg id="antena" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 10v12M8.5 12.5a5 5 0 0 1 0-7M15.5 5.5a5 5 0 0 1 0 7M5 15.5a9.5 9.5 0 0 1 0-13M19 2.5a9.5 9.5 0 0 1 0 13"/><path class="vao" d="M3 3l18 18"/><path d="M3 3l18 18"/></svg>
     <span id="antena-texto" class="so-leitor"></span><span id="pendente"></span></span><button id="tema" type="button">◐</button></div>
 </header>
 <nav class="abas" aria-label="Páginas">
@@ -257,7 +255,6 @@ const INICIAIS = [
   { id: "curso", nome: "💻 Curso da Coders", meta: 5 },
 ];
 // Pelo nome, para valer também nos hábitos já salvos, sem mexer nos dados.
-const ESPORTE_EM_LISTA = false; // só enquanto as duas versões estão em teste
 const LINKS = [{ nome: /curso da coders/i, texto: "abrir curso →", href: "https://app.coders.com.br/cursos" }];
 const ESPORTES = ["Natação", "Treino", "Beach tennis", "Caminhada na praia"];
 const LETRAS = ["S", "T", "Q", "Q", "S", "S", "D"];
@@ -436,52 +433,44 @@ function botaoMarcar(chave, texto, marcado, aoTocar, detalhe) {
 // Qual esporte foi: opcional, e só aparece com o hábito marcado. Fica à parte da marcação,
 // em esportes["esporte|2027-01-04"], então o que já foi marcado não muda.
 const ehEsporte = (h) => h.id === "esporte" || /esporte/i.test(h.nome);
-let outroAberto = null; // dia em que "Outro" foi tocado e ainda não tem texto
+let rascunho = null; // { chave, texto } do "Outro" ainda não guardado: sobrevive se a tela for redesenhada
 function qualEsporte(chave) {
   const atual = dados.esportes[chave] || "";
-  const outro = atual ? !ESPORTES.includes(atual) : outroAberto === chave;
+  const escrevendo = rascunho?.chave === chave;
+  const outro = escrevendo || (atual && !ESPORTES.includes(atual));
   const guardar = (nome, redesenhar) => alterar((d) => {
     if (nome) d.esportes[chave] = nome;
     else delete d.esportes[chave];
   }, redesenhar);
   const escolher = (nome) => {
-    outroAberto = nome === "Outro" ? chave : null;
-    guardar(nome === "Outro" ? "" : nome);
-    if (outroAberto) document.querySelector(".qual input")?.focus();
+    rascunho = nome === "Outro" ? { chave, texto: "" } : null;
+    guardar(rascunho ? "" : nome);
+    if (rascunho) document.querySelector(".qual input")?.focus();
   };
   const el = criar("div", "qual");
-  if (ESPORTE_EM_LISTA) {
-    const lista = criar("select");
-    lista.dataset.chave = "qual|" + chave;
-    lista.setAttribute("aria-label", "Qual esporte");
-    lista.append(new Option("qual esporte?", ""), ...[...ESPORTES, "Outro"].map((n) => new Option(n)));
-    lista.value = outro ? "Outro" : atual;
-    lista.onchange = () => escolher(lista.value);
-    el.append(lista);
-  } else {
-    for (const nome of [...ESPORTES, "Outro"]) {
-      const marcado = nome === "Outro" ? outro : nome === atual;
-      const b = criar("button", "opcao", nome);
-      b.type = "button";
-      b.dataset.chave = `qual|${chave}|${nome}`;
-      b.setAttribute("aria-pressed", String(marcado));
-      b.onclick = () => {
-        if (marcado && nome === "Outro") el.querySelector("input").focus();
-        else escolher(marcado ? "" : nome);
-      };
-      el.append(b);
-    }
-  }
+  const lista = criar("select");
+  lista.dataset.chave = "qual|" + chave;
+  lista.setAttribute("aria-label", "Qual esporte");
+  lista.append(new Option("qual esporte?", ""), ...[...ESPORTES, "Outro"].map((n) => new Option(n)));
+  lista.value = outro ? "Outro" : atual;
+  lista.onchange = () => escolher(lista.value);
+  el.append(lista);
   if (outro) {
     const campo = criar("input");
-    campo.value = atual;
+    campo.dataset.chave = "outro|" + chave;
+    campo.value = escrevendo ? rascunho.texto : atual;
     campo.maxLength = 40;
     campo.placeholder = "qual foi?";
     campo.autocomplete = "off";
     campo.enterKeyHint = "done";
     campo.setAttribute("aria-label", "Qual foi o outro esporte");
-    // Sem redesenhar: trocar os botões no meio de um toque faria o toque se perder.
-    campo.onchange = () => guardar(campo.value.trim(), false);
+    // Sem redesenhar: trocar a tela no meio de um toque faria o toque se perder.
+    campo.oninput = () => { rascunho = { chave, texto: campo.value }; };
+    campo.onchange = () => {
+      const texto = campo.value.trim();
+      rascunho = texto ? null : { chave, texto: "" };
+      guardar(texto, false);
+    };
     campo.onkeydown = (e) => { if (e.key === "Enter") campo.blur(); };
     el.append(campo);
   }
